@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.1 |
-| Date | 2026-11-28 |
+| Version | 0.2 |
+| Date | 2026-11-29 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Draft |
 | Related ADRs | none yet (0001 proposes Identity and sign-in, and Database and data model) |
 
-This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 13, 14, 15, 17 and 19. Detail requirements keep 0001's numbers, so 13.1 is the first detail of 0001 requirement 13 and references to 0001 still resolve. Anything 0001 does not state is marked **(proposal)**. Build order: this PRD is built first, before Scenario authoring (0003), Scenario run (0004), Grading and results (0005), test-grade in 0003, then History and grade disputes (0006) and Reporting (0007).
+This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 13, 14, 15, 17 and 19. Detail requirements keep 0001's numbers, so 13.1 is the first detail of 0001 requirement 13 and references to 0001 still resolve. Anything 0001 does not state is marked **(proposal)**. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 2. It replaces the slice's dev-only sign-in, and the admin console shell it adds is where 0005's prompt-version screens (PV.1 to PV.3) go.
 
 ## Summary
 
@@ -17,7 +17,7 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 
 ## Problem
 
-0001 requires an account for everything, including a first scenario, and in iteration 1 Keith enrolls beta users himself ([0001 User flow](0001-product-vision.md#user-flow), step 2). Every other feature needs a signed-in user, and every admin screen needs one place to live and one set of access rules. Reasoning text is sensitive ([0001 Accounts and data](0001-product-vision.md#accounts-and-data)), so who can read it has to be controlled and recorded before any attempt is stored.
+0001 requires an account for everything, including a first scenario, and in iteration 1 Keith enrolls beta users himself ([0001 User flow](0001-product-vision.md#user-flow), step 2). Every other feature needs a signed-in user, and every admin screen needs one place to live and one set of access rules. Reasoning text is sensitive ([0001 Accounts and data](0001-product-vision.md#accounts-and-data)), so who can read it has to be controlled and recorded before any beta user's attempt is stored.
 
 ## Goals
 
@@ -48,6 +48,7 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 - 13.4 The trainee must be able to recover access through password reset or passwordless sign-in. Reset and sign-in links must be single-use and expire **(proposal: expiry time decided in the Identity ADR)**.
 - 13.5 A disabled account (17.2) must not be able to sign in, and its existing sessions must end when it is disabled **(proposal)**.
 - 13.6 The reset and sign-in screens must not reveal whether an email address has an account **(proposal)**.
+- 13.7 The dev-only sign-in used by the run and grading slice ([0004](0004-scenario-run.md)) must be removed when this PRD's sign-in lands, and must never be reachable in an environment beta users can reach **(proposal)**.
 
 **Deletion (0001 req 14)**
 
@@ -102,7 +103,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 | T3 | Enrollment and sign-in (13.1, 13.2, 13.4, 13.5) | Integration; Frontend E2E | Integration: an admin-created account can sign in, a disabled account is refused and its sessions end, and reset or sign-in links work once and then fail. Frontend E2E: one run where an admin enrolls a user and that user signs in for the first time, which only a real browser shows end to end. |
 | T4 | Deletion (14.1 to 14.3) | Integration | A request alone deletes nothing; an admin deletion removes the account, reasoning, "no decision" explanations, dispute notes and attempts; a second user's data is untouched. |
 | T5 | Audit log (19.1 to 19.4) | Integration | Table-driven over the admin write actions and the reasoning-read endpoints: each writes one entry with who, what, when and target, no entry contains reasoning text, and no API can change or delete an entry. Feature PRDs add their actions to this table. |
-| T6 | Access-rule bypass (13.3, 13.5, 13.6, 15.1) | Security | A trainee session with a forged or edited role is refused on admin APIs; a session used after sign-out or after the account is disabled is refused; a replayed reset link is refused; reset responses are the same for known and unknown emails. |
+| T6 | Access-rule bypass (13.3, 13.5, 13.6, 13.7, 15.1) | Security | A trainee session with a forged or edited role is refused on admin APIs; a session used after sign-out or after the account is disabled is refused; a replayed reset link is refused; reset responses are the same for known and unknown emails; the slice's dev-only sign-in route is gone and a dev-only session is refused. |
 | T7 | Deletion request screen (14.1, 14.4) | Component | The account settings screen asks for confirmation and then shows that the request was received and an admin will carry it out. |
 
 **Exploratory charters**
@@ -130,3 +131,4 @@ Discount codes (0001 requirement 18), deferred with billing. Trainer and agency 
 | Version | Date | Summary |
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
+| 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 2 and replaces the slice's dev-only sign-in (13.7). |

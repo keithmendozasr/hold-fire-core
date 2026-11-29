@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.1 |
-| Date | 2026-11-28 |
+| Version | 0.2 |
+| Date | 2026-11-29 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Draft |
 | Related ADRs | none yet (0001 proposes Database and data model) |
 
-This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 11 and 12 and its [Grade disputes](0001-product-vision.md#grade-disputes) section. Detail requirements keep 0001's numbers (11.1 is the first detail of requirement 11); details of grade disputes, which 0001 does not number, are GD.1, GD.2 and so on. Anything 0001 does not state is marked **(proposal)**. Build order: this PRD is built after Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), Scenario authoring ([0003](0003-scenario-authoring.md)), Scenario run ([0004](0004-scenario-run.md)), Grading and results ([0005](0005-grading-and-results.md)) and test-grade in 0003, alongside Reporting ([0007](0007-reporting.md)).
+This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 11 and 12 and its [Grade disputes](0001-product-vision.md#grade-disputes) section. Detail requirements keep 0001's numbers (11.1 is the first detail of requirement 11); details of grade disputes, which 0001 does not number, are GD.1, GD.2 and so on. Anything 0001 does not state is marked **(proposal)**. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 4, alongside 0007.
 
 ## Summary
 
@@ -102,3 +102,4 @@ A progression view. Trainer or agency views of students' history.
 | Version | Date | Summary |
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
+| 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 4. |

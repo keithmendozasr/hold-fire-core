@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.1 |
-| Date | 2026-11-28 |
+| Version | 0.2 |
+| Date | 2026-11-29 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Draft |
 | Related ADRs | none yet (0001 proposes Database and data model, and Media storage and delivery) |
 
-This feature PRD refines [PRD 0001](0001-product-vision.md) requirement 16 and the [Content pipeline](0001-product-vision.md#content-pipeline-scenarios-and-images). Detail requirements keep 0001's numbers (16.1 is the first detail of requirement 16); details of the content pipeline, which 0001 does not number, are CP.1, CP.2 and so on. Anything 0001 does not state is marked **(proposal)**. Build order: this PRD is built second, after Accounts and admin access ([0002](0002-accounts-and-admin-access.md)) and without test-grade (16.4). Test-grade is built after Grading and results ([0005](0005-grading-and-results.md)), since it uses the grader, and before History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)).
+This feature PRD refines [PRD 0001](0001-product-vision.md) requirement 16 and the [Content pipeline](0001-product-vision.md#content-pipeline-scenarios-and-images). Detail requirements keep 0001's numbers (16.1 is the first detail of requirement 16); details of the content pipeline, which 0001 does not number, are CP.1, CP.2 and so on. Anything 0001 does not state is marked **(proposal)**. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 3, with test-grade (16.4) built alongside the rest, since the grader already exists. It replaces the hand-loaded scenarios the slice runs on; those scenarios and the attempts made against them are dev data and are not carried into the beta **(proposal)**.
 
 ## Summary
 
@@ -44,7 +44,7 @@ The admin screens and storage Keith uses to write a scenario, upload its image, 
 - 16.1 An admin must be able to add and edit a scenario with the fields listed in [0001 Content pipeline](0001-product-vision.md#content-pipeline-scenarios-and-images). Display time defaults to 3 seconds (0001 req 2).
 - 16.2 An admin must be able to upload the scenario's image. It is stored in Hold Fire's own storage and is never reachable by a public URL; the trainee sees it only through the run's image controls in [0004](0004-scenario-run.md) (0001 req 3). Accepted formats and size limit **(proposal: JPEG, PNG or WebP, limit set in the Media storage ADR)**. Image metadata is stripped on upload **(proposal)**.
 - 16.3 An admin must be able to preview a scenario as a trainee would see it, including the image for its display time. A preview creates no attempt and does not count in reports **(proposal)**.
-- 16.4 An admin must be able to test-grade a scenario: submit test answers and see the score, feedback, and covered and missed points that the grader returns for the scenario's current version under the active prompt version. Test-grade results are not attempts and do not count in reports or history **(proposal)**. Built after [0005](0005-grading-and-results.md).
+- 16.4 An admin must be able to test-grade a scenario: submit test answers and see the score, feedback, and covered and missed points that the grader returns for the scenario's current version under the active prompt version. Test-grade results are not attempts and do not count in reports or history **(proposal)**.
 - 16.5 An admin must be able to set a release date. A scheduled scenario becomes live on that date without further action, and the console lists scheduled scenarios by release date so the buffer is visible (0001 Release cadence and Risks).
 - 16.6 An admin must be able to publish and unpublish a scenario. An unpublished scenario leaves the library, but trainees' past attempts at it stay in their history **(proposal)**.
 - 16.7 Editing a published scenario's image, image description, expected answer, sample answers or correct decision must create a new version. Past attempts keep pointing to the version they were graded against.
@@ -109,3 +109,4 @@ Video and multi-image scenarios, in-product image generation, user-submitted sce
 | Version | Date | Summary |
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
+| 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 3, with test-grade no longer split out. |
