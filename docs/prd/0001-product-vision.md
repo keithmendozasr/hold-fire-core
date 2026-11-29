@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.2 |
-| Date | 2026-11-27 |
+| Version | 0.3 |
+| Date | 2026-11-29 |
 | Author | Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
@@ -228,7 +228,7 @@ Keith writes every scenario. Each scenario has:
 
 - Accounts and attempt history are in scope.
 - Each attempt stores: user, scenario and scenario version, decision, reasoning text, score, feedback, covered and missed points, model ID, prompt version, token usage, timestamps, and grading status.
-- The trainee's reasoning text is stored. It may contain things people would not want shared (for example, a description of what they would do with a firearm), so treat it as sensitive: encrypt at rest, restrict internal access, never use it in marketing, and never send it to any service other than the grading model.
+- The trainee's reasoning text is stored. It may contain things people would not want shared (for example, a description of what they would do with a firearm), so treat it as sensitive: keep it in the cloud provider's default encrypted storage (no application-level encryption), restrict internal access, never use it in marketing, and never send it to any service other than the grading model.
 - The retention period for reasoning text is undecided. Account deletion removes it (requirement 14).
 - Whether attempts are sent to the model provider under terms that exclude them from training should be confirmed for the chosen provider and stated in the privacy policy.
 - The privacy policy and terms of service are tracked in the Launch checklist.
@@ -359,7 +359,7 @@ Automated tests are written as part of building each requirement, not afterwards
 | Training a "shoot" bias, or teaching the wrong lesson | A tool meant to build restraint could do the opposite if scenarios skew or expected answers are wrong. | Balance the library across both decisions; have a second qualified reviewer read expected answers. |
 | Image generator terms | Output cannot be used commercially, or terms change. | Check terms before publishing; keep source prompts so images can be regenerated elsewhere. |
 | Cost per grade | A strong model may cost too much for the price point. | Track cost from day one; compare models on the calibration set; cache the static prompt prefix. |
-| Sensitive stored text | A breach exposes what people wrote about using force. | Encryption, minimal access, retention limit, deletion. |
+| Sensitive stored text | A breach exposes what people wrote about using force. | Cloud provider's default storage encryption, minimal access, retention limit, deletion. |
 | Graphic or disturbing images | Some users, or app stores and ad platforms later, may object. | Keep images non-graphic; no gore; content guidelines for scenarios. |
 
 ## Open questions
@@ -387,3 +387,4 @@ Video and multi-image scenarios, tap-to-shoot timing, trainer and agency feature
 | --- | --- | --- |
 | 0.1 | 2026-11-26 | Initial draft of the iteration 1 product PRD. |
 | 0.2 | 2026-11-27 | Clean-up: status set to Accepted, duplicated rules consolidated, metric requirements and launch checklist added. |
+| 0.3 | 2026-11-29 | Reasoning text kept in the cloud provider's default encrypted storage instead of application-level encryption. |

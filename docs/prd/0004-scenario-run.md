@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.1 |
-| Date | 2026-11-28 |
+| Version | 0.2 |
+| Date | 2026-11-29 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Draft |
 | Related ADRs | none yet (0001 proposes Media storage and delivery, and Database and data model) |
 
-This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 1 to 6 and steps 1 to 9 of the [User flow](0001-product-vision.md#user-flow). Detail requirements keep 0001's numbers (4.1 is the first detail of requirement 4); details of user flow steps, which 0001 does not number as requirements, are UF1.1, UF3.1 and so on. Anything 0001 does not state is marked **(proposal)**. Build order: this PRD is built third, after Accounts and admin access ([0002](0002-accounts-and-admin-access.md)) and Scenario authoring ([0003](0003-scenario-authoring.md), without test-grade), and before Grading and results ([0005](0005-grading-and-results.md)). Until 0005 is built, a submitted attempt is stored and waits for grading.
+This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 1 to 6 and steps 1 to 9 of the [User flow](0001-product-vision.md#user-flow). Detail requirements keep 0001's numbers (4.1 is the first detail of requirement 4); details of user flow steps, which 0001 does not number as requirements, are UF1.1, UF3.1 and so on. Anything 0001 does not state is marked **(proposal)**. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 1, built with 0005. The slice runs on throwaway scaffolding: a few scenarios and the first prompt version hand-loaded into storage, and a minimal dev-only sign-in. The dev-only sign-in is removed when 0002's sign-in lands, hand-loading stops when 0003 and the prompt-version screens land, and no beta user is enrolled before 0002 is built **(proposal)**. Until 0003 is built, the library (UF3.1) lists the hand-loaded scenarios, and until 0002 is built, "no decision" explanations (4.2) are stored but have no admin screen.
 
 ## Summary
 
@@ -85,7 +85,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 | T4 | Reasoning length (5.1) | Unit; Component | Unit: the server-side rule at its boundaries. Component: the field shows the message and blocks submit. |
 | T5 | Call screen timeout (4.2) | Component | With a fake clock, the call screen switches to the "why didn't you choose" field when the 5 seconds run out. |
 | T6 | Library (UF3.1 to UF3.3) | Unit; Integration | Unit: the "next scenario" choice. Integration: the library API lists live scenarios only and marks the ones this trainee has done. |
-| T7 | Main path (UF1.1, 1.1 to 4.4) | Frontend E2E | One run in a real browser: acknowledge the disclaimer, Ready, image, call, reasoning, submit. Once [0005](0005-grading-and-results.md) is built, the same run continues to the result screen with the stub LLM. This is the only end-to-end test of the run. |
+| T7 | Main path (UF1.1, 1.1 to 4.4) | Frontend E2E | One run in a real browser: acknowledge the disclaimer, Ready, image, call, reasoning, submit. The same run continues to the result screen from [0005](0005-grading-and-results.md) with the stub LLM, since the two are built together. This is the only end-to-end test of the run. |
 
 **Exploratory charters**
 
@@ -111,3 +111,4 @@ Video, multi-image and tap-to-shoot scenarios. Screenshot prevention. Native app
 | Version | Date | Summary |
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
+| 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice with throwaway scaffolding (hand-loaded scenarios, dev-only sign-in); this PRD is now step 1. |
