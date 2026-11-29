@@ -14,7 +14,7 @@
 Requirements from [PRD 0001](../prd/0001-product-vision.md#accounts-and-data):
 
 - Each attempt stores user, scenario and scenario version, decision, reasoning text, score, feedback, covered and missed points, model ID, prompt version, token usage, timestamps and grading status.
-- Reasoning text is sensitive: encrypted at rest and with restricted internal access.
+- Reasoning text is sensitive: kept in the cloud provider's default encrypted storage (no application-level encryption), with restricted internal access.
 - The retention period for reasoning text is undecided; account deletion removes it.
 
 Requirements from [PRD 0002](../prd/0002-accounts-and-admin-access.md):
@@ -24,13 +24,20 @@ Requirements from [PRD 0002](../prd/0002-accounts-and-admin-access.md):
 - A reasoning-text permission held per admin account (17.4).
 - An audit log recording who, what, when and the record touched, that no API can edit or delete, and that never copies reasoning text (19.1 to 19.4).
 
-PRDs 0003, 0004, 0006 and 0007 also list this ADR; their inputs are still to be added here.
+Requirements from [PRD 0004](../prd/0004-scenario-run.md):
+
+- Every attempt that reaches Ready ends in exactly one recorded state: submitted, "no decision" submitted, or abandoned. An attempt abandoned after Ready is stored as abandoned so the completion share can count it (6.2).
+- The display time used, and when the image was shown, when it hid and when the call was made, stored with the attempt (2.1, 4.3).
+- The "no decision" explanation, stored with the attempt and kept apart from the reasoning text (4.2).
+- The disclaimer acknowledgment, stored with the account (UF1.1).
+- Attempts refer to a user only by account ID, so the dev-only sign-in used before PRD 0002 is built can be removed without touching stored attempts.
+
+PRDs 0003, 0006 and 0007 also list this ADR; their inputs are still to be added here.
 
 Questions this ADR must answer:
 
 - Which kind of database, and how it stays portable across the three clouds.
 - How scenario versions and attempts are modeled.
-- How reasoning text is encrypted at rest, and who holds the keys.
 - How the audit log is made append-only.
 - How deletion is carried out completely, including backups.
 - Whether deleted users' attempts stay in report aggregates as anonymous counts (open in PRD 0002).
