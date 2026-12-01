@@ -57,7 +57,7 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 - 4.3 The server records when the image was shown, when it hid and when the call was made, and decides whether the call was in time. The server's clock is the authority, and a call is in time if it is made within 5 seconds of the image hiding plus a 1-second tolerance for network delay and device clock skew.
 - 4.4 Submission requires a call (or "no decision" with its explanation) and written reasoning.
 - 5.1 Reasoning must be at least 20 and at most 2,000 characters (0001's proposed limits), enforced on the server and shown in the field before submit.
-- 6.1 If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step, the attempt is abandoned and not scored. It cannot be resumed. If the session ends mid-attempt (sign-out, expiry or a disabled account), the attempt is abandoned the same way **(proposal)**.
+- 6.1 If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step, the attempt is abandoned and not scored. It cannot be resumed. The trainee has left when the page becomes hidden (the browser's `visibilitychange` event: switching tabs or apps, or locking the screen) or is closed or navigated away from. The browser reports this to the server; if the report never arrives, the 5-minute inactivity rule applies. If the session ends mid-attempt (sign-out, expiry or a disabled account), the attempt is abandoned the same way **(proposal)**.
 - 6.2 An attempt abandoned after Ready is stored as abandoned, so the completion share in [0007](0007-reporting.md) (0001 req 24) can count it.
 
 ## Product guardrails
@@ -79,13 +79,14 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
-| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.3, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the 5-second call and the edges of its 1-second tolerance, "no decision", the 5-minute inactivity abandon at each step, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
+| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.3, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the 5-second call and the edges of its 1-second tolerance, "no decision", the 5-minute inactivity abandon at each step, the abandon when the page is reported hidden, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
 | T2 | Server enforces the run (4.3, 4.4, 6.1, 6.2, UF1.1) | Integration | The attempt API refuses out-of-order steps (submit before Ready, a call after the window, starting before the disclaimer is acknowledged), stores the display time and timestamps, stores an attempt abandoned after Ready as abandoned, and abandons an attempt whose session ends mid-attempt (a later request on that session is refused). It checks that the API uses the T1 rules, not the rules again. |
 | T3 | Image not viewable again before submit (3.1, 3.2) | Integration; Security; Exploratory | Integration: the image endpoint refuses before Ready, after hide and before submit. Security: a replayed image link, another user's attempt link, a guessed storage path, and a cached copy from our response headers are all refused or absent. Exploratory: back, reload, direct URL and browser dev tools. |
 | T4 | Reasoning length (5.1) | Unit; Component | Unit: the server-side rule at its boundaries. Component: the field shows the message and blocks submit. |
 | T5 | Call screen timeout (4.2) | Component | With a fake clock, the call screen switches to the "why didn't you choose" field when the 5 seconds run out. |
 | T6 | Library (UF3.1 to UF3.3) | Unit; Integration | Unit: the "next scenario" choice. Integration: the library API lists live scenarios only and marks the ones this trainee has done. |
 | T7 | Main path (UF1.1, 1.1 to 4.4) | Frontend E2E | One run in a real browser: acknowledge the disclaimer, Ready, image, call, reasoning, submit. The same run continues to the result screen from [0005](0005-grading-and-results.md) with the stub LLM, since the two are built together. This is the only end-to-end test of the run. |
+| T8 | Page hidden is reported (6.1) | Component | With a fake `visibilitychange` event, the run screen reports the page as hidden to the attempt API. What the server does with the report is checked in T1 and T2, not here. |
 
 **Exploratory charters**
 
@@ -96,7 +97,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 ## Open questions
 
 - **"No decision" scoring.** How a "no decision" attempt is scored (for example 0, like a wrong call), and whether its explanation or reasoning is sent to the grader. Touches this PRD, [0005](0005-grading-and-results.md), [0006](0006-history-and-grade-disputes.md) and [0007](0007-reporting.md). Owner: Keith.
-- **What counts as leaving.** Whether switching tabs or apps abandons an attempt, or only closing or navigating away. Owner: Keith.
+- **Leaving during the context step.** Whether the page-hidden rule in 6.1 applies while the trainee is reading the untimed context (1.1), or only from Ready. As written, 6.1 applies it at every step. Owner: Keith.
 - **"No decision" explanation limits.** Whether the explanation has the same 20 to 2,000 character limits as reasoning. Owner: Keith.
 - **Spaced resurfacing.** Whether earlier scenarios come back on a schedule alongside new releases; 0001 assigns this question to this PRD. Owner: Keith.
 - **Replay.** Whether a trainee can repeat a scenario at will, and whether repeats count toward progress (from 0001). Owner: Keith.
