@@ -54,7 +54,7 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 - 3.2 The image must not be preloaded in a way that lets the trainee inspect it before Ready.
 - 4.1 The call clock starts when the image hides. The trainee must choose Shoot or No Shoot within 5 seconds.
 - 4.2 Past 5 seconds the attempt is recorded as "no decision", and the trainee must type why they did not choose. That text is saved with the attempt for admin review, hidden from admins by default, under [0002](0002-accounts-and-admin-access.md)'s rules for reading reasoning text.
-- 4.3 The server records when the image was shown, when it hid and when the call was made, and decides whether the call was in time **(proposal: with a small tolerance for network delay, see Open questions)**.
+- 4.3 The server records when the image was shown, when it hid and when the call was made, and decides whether the call was in time. The server's clock is the authority, and a call is in time if it is made within 5 seconds of the image hiding plus a 1-second tolerance for network delay and device clock skew.
 - 4.4 Submission requires a call (or "no decision" with its explanation) and written reasoning.
 - 5.1 Reasoning must be at least 20 and at most 2,000 characters (0001's proposed limits), enforced on the server and shown in the field before submit.
 - 6.1 If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step, the attempt is abandoned and not scored. It cannot be resumed. If the session ends mid-attempt (sign-out, expiry or a disabled account), the attempt is abandoned the same way **(proposal)**.
@@ -79,7 +79,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
-| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the 5-second call, "no decision", the 5-minute inactivity abandon at each step, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
+| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.3, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the 5-second call and the edges of its 1-second tolerance, "no decision", the 5-minute inactivity abandon at each step, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
 | T2 | Server enforces the run (4.3, 4.4, 6.1, 6.2, UF1.1) | Integration | The attempt API refuses out-of-order steps (submit before Ready, a call after the window, starting before the disclaimer is acknowledged), stores the display time and timestamps, stores an attempt abandoned after Ready as abandoned, and abandons an attempt whose session ends mid-attempt (a later request on that session is refused). It checks that the API uses the T1 rules, not the rules again. |
 | T3 | Image not viewable again before submit (3.1, 3.2) | Integration; Security; Exploratory | Integration: the image endpoint refuses before Ready, after hide and before submit. Security: a replayed image link, another user's attempt link, a guessed storage path, and a cached copy from our response headers are all refused or absent. Exploratory: back, reload, direct URL and browser dev tools. |
 | T4 | Reasoning length (5.1) | Unit; Component | Unit: the server-side rule at its boundaries. Component: the field shows the message and blocks submit. |
@@ -96,7 +96,6 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 ## Open questions
 
 - **"No decision" scoring.** How a "no decision" attempt is scored (for example 0, like a wrong call), and whether its explanation or reasoning is sent to the grader. Touches this PRD, [0005](0005-grading-and-results.md), [0006](0006-history-and-grade-disputes.md) and [0007](0007-reporting.md). Owner: Keith.
-- **Clock authority.** Whether the server or the browser decides that a call was in time, and how much network tolerance is fair **(proposal: the server decides, with a small tolerance)**. Owner: Keith, then the backend ADR.
 - **What counts as leaving.** Whether switching tabs or apps abandons an attempt, or only closing or navigating away. Owner: Keith.
 - **"No decision" explanation limits.** Whether the explanation has the same 20 to 2,000 character limits as reasoning. Owner: Keith.
 - **Spaced resurfacing.** Whether earlier scenarios come back on a schedule alongside new releases; 0001 assigns this question to this PRD. Owner: Keith.
