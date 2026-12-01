@@ -44,7 +44,9 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 - UF1.1 Before the first scenario, the trainee must acknowledge the training-aid disclaimer once ([0001 Disclaimers](0001-product-vision.md#disclaimers-and-legal-guardrails)). The acknowledgment is stored with the account and the run cannot start without it **(proposal: storage and server enforcement)**.
 - UF3.1 The library lists live scenarios only (visibility rule from [0003](0003-scenario-authoring.md) 16.5 and 16.6).
 - UF3.2 Scenarios the trainee has already done are marked.
-- UF3.3 The trainee can take the next scenario they have not done **(proposal: the oldest live scenario they have not done)**.
+- UF3.3 The trainee can take the next scenario, which is the current-cycle scenario: the scenario with the latest admin-scheduled release date on or before today. It stays current until the admin schedules another, so after the last scheduled date it is current indefinitely. For example, with scenario 1 scheduled for 2026-11-30 and scenario 2 for 2026-12-18, scenario 1 is current on 2026-12-14 and scenario 2 is current from 2026-12-18, including on 2027-01-05.
+- UF3.4 A trainee who has done the current-cycle scenario can replay any scenario whose release date has arrived, including the current-cycle scenario and, when the current-cycle scenario is a rerun, its earlier schedulings. A replay is chosen by the trainee and is tracked separately from scheduled attempts.
+- UF3.5 When an admin schedules an earlier scenario again, it becomes the current-cycle scenario from its new release date, and a trainee's first attempt in that scheduling is scored like a first attempt at any current-cycle scenario. There is no automatic spaced schedule for now; bringing a scenario back is the admin's call.
 
 **Run (0001 req 1 to 6)**
 
@@ -93,7 +95,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 | T3 | Image not viewable again before submit (3.1, 3.2) | Integration; Security; Exploratory | Integration: the image endpoint refuses before Ready, after hide and before submit. Security: a replayed image link, another user's attempt link, a guessed storage path, and a cached copy from our response headers are all refused or absent. Exploratory: back, reload, direct URL and browser dev tools. |
 | T4 | Reasoning and Other text length (5.1, 4.2) | Unit; Component | Unit: the server-side rules at their boundaries (reasoning 20 to 2,000 characters; Other text at most 2,000, and optional). Component: the reasoning field shows the message and blocks submit. |
 | T5 | Call screen timeout (4.2) | Component | With a fake clock, the call screen switches to the "why didn't you choose" reason picker when the 5 seconds run out, and the Other text box appears only when Other is picked. |
-| T6 | Library (UF3.1 to UF3.3) | Unit; Integration | Unit: the "next scenario" choice. Integration: the library API lists live scenarios only and marks the ones this trainee has done. |
+| T6 | Library (UF3.1 to UF3.5) | Unit; Integration | Unit: the current-cycle choice with a fake clock (before, between and after release dates, and after a rerun), and which scenarios a trainee may replay. Integration: the library API lists live scenarios only, marks the ones this trainee has done, and offers replays only once the current-cycle scenario is done. |
 | T7 | Main path (UF1.1, 1.1 to 4.4) | Frontend E2E | One run in a real browser: acknowledge the disclaimer, Ready, image, call, reasoning, submit. The same run continues to the result screen from [0005](0005-grading-and-results.md) with the stub LLM, since the two are built together. This is the only end-to-end test of the run. |
 | T8 | Page hidden is reported (6.1) | Component | With a fake `visibilitychange` event, the run screen reports the page as hidden to the attempt API. What the server does with the report is checked in T1 and T2, not here. |
 
@@ -107,8 +109,9 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 - **"No decision" scoring.** A "no decision" is a separate outcome from a wrong call (4.2). Still open: how it is scored, and whether its reason, Other text or reasoning is sent to the grader. Touches this PRD, [0005](0005-grading-and-results.md), [0006](0006-history-and-grade-disputes.md) and [0007](0007-reporting.md). Owner: Keith.
 - **Leaving during the context step.** Whether the page-hidden rule in 6.1 applies while the trainee is reading the untimed context (1.1), or only from Ready. As written, 6.1 applies it at every step. Owner: Keith.
-- **Spaced resurfacing.** Whether earlier scenarios come back on a schedule alongside new releases; 0001 assigns this question to this PRD. Owner: Keith.
-- **Replay.** Whether a trainee can repeat a scenario at will, and whether repeats count toward progress (from 0001). Owner: Keith.
+- **Reruns in authoring.** [0003](0003-scenario-authoring.md) 16.5 gives a scenario one release date; UF3.4 and UF3.5 need a scenario to be scheduled more than once. Touches 0003 and needs its owner's change. Owner: Keith.
+- **Replay and "done".** Whether replays count toward a trainee's progress, whether "done" (UF3.2) is per scenario or per scheduling, and whether replays appear in history ([0006](0006-history-and-grade-disputes.md)) and reporting ([0007](0007-reporting.md)). Owner: Keith.
+- **Release time zone.** Which time zone a release date, and so a cycle boundary, is read in. Touches 0003. Owner: Keith.
 
 ## Out of scope for this release
 
