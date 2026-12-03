@@ -55,7 +55,7 @@ Hold Fire targets that gap with short, repeatable scenarios that reward noticing
 
 1. **Landing and disclaimer.** The trainee lands on holdfire.app and meets the disclaimer as set out in Disclaimers and legal guardrails.
 2. **Sign in.** An account is required for everything, including trying a first scenario; there is no anonymous sample. The landing page shows a description with screenshots so visitors can decide whether they like what they see. In iteration 1 Keith creates beta accounts through the admin console; whether people can also sign up on their own is open (see Open questions).
-3. **Pick a scenario.** The trainee takes the next scenario, which is the current-cycle scenario (the one with the latest release date that has arrived, in US Eastern time). Once they have done it, they can replay any released scenario from the library. Scenarios they have already done are marked. A replay is chosen by the trainee and is tracked separately from scheduled attempts. The rules are in [PRD 0004](0004-scenario-run.md).
+3. **Pick a scenario.** The trainee takes the next scenario, which is the current-cycle scenario (the one with the latest release date that has arrived, in US Eastern time). Once they have done it, they can replay any released scenario from the library. Scenarios they have already done are marked. A replay is chosen by the trainee and is tracked separately from scheduled attempts, but it counts toward their progression like any other attempt. The rules are in [PRD 0004](0004-scenario-run.md).
 4. **Read the scenario.** The written context appears (where they are, what they hear, what is happening). There is no time limit on reading.
 5. **Ready.** The trainee taps Ready when they have read it.
 6. **See the image for 3 seconds.** One AI-generated image of the scene is shown centered, scaled to fit within 80% of the viewport's width and height, with an overlay covering the rest of the page, for three seconds, then hidden. It cannot be replayed during the attempt.
@@ -93,6 +93,15 @@ Numbered so ADRs, issues and tests can cite them.
 
 11. The trainee must be able to see a list of their past attempts with scenario title, date, call, score, and open any one to see their reasoning and the feedback.
 12. If the trainee repeats a scenario, each attempt is kept separately.
+
+### Progression
+
+The trainee's progression view (how their calls change over time) is built after iteration 1, as [PRD 0006](0006-history-and-grade-disputes.md) sets out. The measures are defined here so that each attempt is stored in a form that supports them. They are computed over a trainee's submitted attempts, including "no decision" ones, and never over abandoned attempts. A replay counts exactly like a first attempt; the attempt still records whether it was scheduled or a replay, so the view can show how many times each scenario has been redone.
+
+- **Decision rate:** attempts with a call, divided by attempts with a call plus "no decision" attempts whose reason is not distraction. A "no decision" with distraction as the reason, whether the trainee picked it or the system recorded it because they left at the reason picker, is left out of the rate, because distraction is not a skill gap (requirement 4).
+- **Wrong-call rate:** wrong calls divided by attempts with a call. A "no decision" is never a wrong call.
+- **Reason breakdown:** the number of "no decision" attempts for each reason, distraction included, so the trainee can see what is leading to not deciding. The reasons are the trainee's own report, not a measured cause.
+- **Drill-down:** for each scenario, how many times the trainee has done it (scheduled attempt and replays) and their measures for it.
 
 ### Grade disputes
 
@@ -347,6 +356,7 @@ Automated tests are written as part of building each requirement, not afterwards
 | T14 | Reporting (20, 21, 22, 24, 25) | Unit; Integration | Unit: the aggregation math (completions, average score, release-to-first-run time, Shoot/No Shoot split, wrong-call share, flags, completion share, cost per grade) on fixed data. Integration: report responses contain no reasoning text, and an attempt abandoned after Ready is stored so it counts in the completion share. |
 | T15 | Grading latency and usage recording (23, 25) | Unit; Integration; Backend E2E (LLM) | Unit: the submit-to-graded time is computed with a fake clock, including time spent on retries. Integration: a graded attempt is saved with its grading time and the token usage from the stub LLM's response. Backend E2E: the calibration run reports 95th-percentile grading time against the 10-second target, since only the real model shows real latency. |
 | T16 | No-decision feedback (4, 7, No-decision feedback) | Unit; Integration; Component; Exploratory | Unit: which of the seven reasons call the grader, that the request carries the reason code and never the Other text, and that the output schema accepts `feedback` or 1 to 3 `questions` and rejects a score, no questions or more than 3. Integration: a "no decision" is stored with a null score and its feedback or questions, and one with pace or distraction (including one recorded because the trainee left at the picker) makes no grader call. Component: the result screen shows feedback, questions or the no-call note, with the disclaimer and no score. Exploratory: read real feedback and questions for hints of the correct decision or legal-sounding language. |
+| T17 | Progression measures (Progression) | Unit | On fixed data, built with the progression view: the decision rate leaves out distraction and abandoned attempts, the wrong-call rate never counts a "no decision", replays count like first attempts, the reason breakdown includes distraction, the per-scenario redo count, and a trainee with no attempts or no calls. The math is pure, so it is tested here once. |
 
 **Exploratory testing.** Each feature PR lists the charters it ran and their results. The cheapest way to record them is a checklist in the PR description, using the "Exploratory testing" section of the PR template. It has one line per charter: the charter, the result (pass, or a link to the issue it found) and a short note. Attach a screenshot only when something fails. This needs no extra tooling, and the record merges with the PR. Starting charters for iteration 1:
 
@@ -377,9 +387,9 @@ Automated tests are written as part of building each requirement, not afterwards
 
 - **Grading model.** Sonnet 5.5 versus a cheaper model, decided by the calibration set and cost per grade. Owner: Keith.
 - **Retention of reasoning text.** How long attempts are kept (for example, until account deletion, or a fixed period). Owner: Keith, with attorney input.
-- **Replay and library size.** How many scenarios at beta launch, how often new ones publish, and whether replays count toward history and progress. Replays are allowed and tracked separately from scheduled attempts (see [PRD 0004](0004-scenario-run.md)). Owner: Keith.
+- **Replay and library size.** How many scenarios at beta launch and how often new ones publish. Replays are allowed, are tracked separately from scheduled attempts, and count toward progression like any other attempt (see Progression and [PRD 0004](0004-scenario-run.md)). Owner: Keith.
 - **Spaced resurfacing.** Spaced practice beats massed practice (Cepeda et al., 2006 and 2008; Dunlosky et al., 2013), which supports bringing earlier scenarios back on a schedule alongside new releases. For now there is no automatic schedule: bringing an earlier scenario back is the admin's call, made by scheduling it again ([PRD 0004](0004-scenario-run.md) UF3.5). Whether to automate it later waits on the learning-outcomes research. Owner: Keith.
-- **No decision in history, progression and reports.** A "no decision" is a separate outcome from a wrong call (requirement 4) and is never scored (see No-decision feedback). Still open: how it is shown in history, whether its feedback can be flagged, and how it counts in reports and in the trainee's progression (decision rate and reason breakdown). Owner: Keith.
+- **No decision in history, progression and reports.** A "no decision" is a separate outcome from a wrong call (requirement 4) and is never scored (see No-decision feedback). Its place in the trainee's progression is set out in Progression. Still open: how it is shown in history, whether its feedback can be flagged, and how it counts in admin reports. Owner: Keith.
 - **Age gate.** Minimum age to use the product, and whether to verify it or only ask. Owner: Keith, with attorney input.
 - **Beta users after launch.** Whether the beta users Keith enrolls get a lifetime free account. Owner: Keith.
 - **Self sign-up.** Whether people can create their own accounts, or only an admin creates them. Owner: Keith.
