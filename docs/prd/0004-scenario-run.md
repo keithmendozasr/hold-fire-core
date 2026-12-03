@@ -70,7 +70,7 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 - 4.3 The server records when the image was shown, when it hid and when the call was made, and decides whether the call was in time. The server's clock is the authority, and a call is in time if it is made within 5 seconds of the image hiding plus a 1-second tolerance for network delay and device clock skew. The call window closes at that point, and from then on the server treats an attempt with no call as a "no decision", whether or not the page ever reports it.
 - 4.4 Submission requires either a call (Shoot or No Shoot) with written reasoning, or "no decision" with its reason. A "no decision" is submitted by picking its reason (and entering the Other text when Other is picked); written reasoning is not asked for. A "no decision" recorded because the trainee left at the reason picker (4.2) is complete without a pick; the server records the distraction reason.
 - 5.1 A call's reasoning must be at least 20 and at most 2,000 characters (0001's proposed limits), enforced on the server and shown in the field before submit.
-- 6.1 If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step, the attempt is abandoned and not scored, except that leaving after the call window has closed with no call records a "no decision" with the distraction reason (4.2). It cannot be resumed, because resuming would let them see the image again. The trainee has left when the page becomes hidden (the browser's `visibilitychange` event: switching tabs or apps, or locking the screen) or is closed or navigated away from. The browser reports this to the server; if the report never arrives, the 5-minute inactivity rule applies. If the session ends mid-attempt (sign-out, expiry or a disabled account), the attempt is abandoned the same way **(proposal)**.
+- 6.1 If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step, the attempt is abandoned and not scored, except that leaving after the call window has closed with no call records a "no decision" with the distraction reason (4.2). It cannot be resumed, because resuming would let them see the image again. The trainee has left when the page becomes hidden (the browser's `visibilitychange` event: switching tabs or apps, or locking the screen) or is closed or navigated away from. The browser reports this to the server; if the report never arrives, the 5-minute inactivity rule applies. If the session ends mid-attempt (sign-out, expiry or a disabled account), the attempt is abandoned the same way.
 - 6.2 An attempt abandoned after Ready is stored as abandoned, so the completion share in [0007](0007-reporting.md) (0001 req 24) can count it.
 
 ## Product guardrails
@@ -84,11 +84,11 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 
 - Completion: at least 80% of attempts that reach Ready are submitted (0001 Success metrics; reported in [0007](0007-reporting.md)).
 - Zero confirmed ways to see the image again before submit (from the T3 tests and charters).
-- No trainee reports of an unfair 5-second call caused by load time or zoom during the beta **(proposal)**.
+- No trainee reports of an unfair 5-second call caused by load time or zoom during the beta.
 
 ## Test plan
 
-Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), plus **Security**: adversarial tests of Hold Fire's own rules **(proposal: run with the integration suite in CI)**. This plan refines 0001 T1 to T3.
+Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), plus **Security**: adversarial tests of Hold Fire's own rules, run with the integration suite in CI. This plan refines 0001 T1 to T3.
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
