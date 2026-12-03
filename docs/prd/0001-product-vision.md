@@ -263,7 +263,7 @@ This section states the product's requirements on the architecture. The decision
 - **Media in-house.** Scenario images (and later video) live in Hold Fire's own storage, per Content pipeline.
 - Rust with Axum on AWS Lambda has been discussed only as a possibility. Serverless functions are one of the places where the portability requirement bites, so the ADR should weigh it against that.
 
-**ADRs needed before building (proposed):**
+**ADRs expected (proposed).** An ADR is written when its decision is made, not ahead of the work. This list names the decisions the product already knows it will need, so PRDs can link to them:
 
 1. Portability and provider boundaries: the rule above turned into concrete interfaces, and what "can run on all three clouds" means for deployment (for example containers versus each cloud's functions service).
 2. Backend language, framework and hosting model.
