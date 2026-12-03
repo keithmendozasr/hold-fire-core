@@ -55,7 +55,7 @@ Hold Fire targets that gap with short, repeatable scenarios that reward noticing
 
 1. **Landing and disclaimer.** The trainee lands on holdfire.app and meets the disclaimer as set out in Disclaimers and legal guardrails.
 2. **Sign in.** An account is required for everything, including trying a first scenario; there is no anonymous sample. The landing page shows a description with screenshots so visitors can decide whether they like what they see. In iteration 1 Keith creates beta accounts through the admin console; whether people can also sign up on their own is open (see Open questions).
-3. **Pick a scenario.** The trainee chooses from the library, or takes the next one they have not done. Scenarios they have already done are marked.
+3. **Pick a scenario.** The trainee takes the next scenario, which is the current-cycle scenario (the one with the latest release date that has arrived, in US Eastern time). Once they have done it, they can replay any released scenario from the library. Scenarios they have already done are marked. A replay is chosen by the trainee and is tracked separately from scheduled attempts. The rules are in [PRD 0004](0004-scenario-run.md).
 4. **Read the scenario.** The written context appears (where they are, what they hear, what is happening). There is no time limit on reading.
 5. **Ready.** The trainee taps Ready when they have read it.
 6. **See the image for 3 seconds.** One AI-generated image of the scene is shown full-screen for three seconds, then hidden. It cannot be replayed during the attempt.
@@ -110,7 +110,7 @@ Iteration 1 is a beta meant to collect feedback, so trainees must be able to fla
 ### Admin console
 
 15. The system must provide an admin console, available only to admin accounts, for managing scenarios, users, discount codes and similar operational data.
-16. Scenarios: an admin must be able to add, edit, preview, test-grade, schedule a release date, publish and unpublish a scenario, and upload its image. Editing a published scenario's image, description, expected answer, sample answers or correct decision must create a new version, and past attempts must keep pointing to the version they were graded against.
+16. Scenarios: an admin must be able to add, edit, preview, test-grade, schedule a release date (including scheduling an earlier scenario again), publish and unpublish a scenario, and upload its image. Editing a published scenario's image, description, expected answer, sample answers or correct decision must create a new version, and past attempts must keep pointing to the version they were graded against.
 17. Users: an admin must be able to find a user, see their account status and attempt count, disable or re-enable an account, and carry out a deletion request as set out in requirement 14. Admins should not be able to read a user's reasoning text by default; access to it should be a separate, logged permission, since that text is sensitive.
 18. Discount codes: an admin must be able to create, expire and see redemptions of discount and promotional codes, including codes for trainers and agencies. This depends on payments being in scope (see Open questions).
 19. Admin actions must be recorded in an audit log (who, what, when).
@@ -204,7 +204,7 @@ Keith writes every scenario. Each scenario has:
 | Expected answer | The points a strong answer covers. |
 | Sample answers | Example answers for 0 (right call, no valid scene reading), 3 and 5, sent to the grader as trusted content. |
 | Display time | Seconds the image is shown (default 3). |
-| Release date | When the scenario goes live; used for scheduling and for the release-to-run report. |
+| Release date | When the scenario goes live, read in US Eastern time; used for scheduling and for the release-to-run report. An earlier scenario can be scheduled again, and each scheduling has its own release date. |
 | Tags | Setting, difficulty, decision. |
 | Version | A new version is created as set out in requirement 16. |
 
@@ -366,9 +366,9 @@ Automated tests are written as part of building each requirement, not afterwards
 
 - **Grading model.** Sonnet 5.5 versus a cheaper model, decided by the calibration set and cost per grade. Owner: Keith.
 - **Retention of reasoning text.** How long attempts are kept (for example, until account deletion, or a fixed period). Owner: Keith, with attorney input.
-- **Replay and library size.** How many scenarios at beta launch, how often new ones publish, and whether repeating a scenario counts toward history and progress. Owner: Keith.
-- **Spaced resurfacing.** Spaced practice beats massed practice (Cepeda et al., 2006 and 2008; Dunlosky et al., 2013), which supports bringing earlier scenarios back on a schedule alongside new releases. Whether to do this, and how, belongs in the Scenario run PRD. Owner: Keith.
-- **No-decision scoring.** How a "no decision" attempt is scored (for example 0, like a wrong call) and shown in history and reports. Owner: Keith.
+- **Replay and library size.** How many scenarios at beta launch, how often new ones publish, and whether replays count toward history and progress. Replays are allowed and tracked separately from scheduled attempts (see [PRD 0004](0004-scenario-run.md)). Owner: Keith.
+- **Spaced resurfacing.** Spaced practice beats massed practice (Cepeda et al., 2006 and 2008; Dunlosky et al., 2013), which supports bringing earlier scenarios back on a schedule alongside new releases. For now there is no automatic schedule: bringing an earlier scenario back is the admin's call, made by scheduling it again ([PRD 0004](0004-scenario-run.md) UF3.5). Whether to automate it later waits on the learning-outcomes research. Owner: Keith.
+- **No-decision scoring.** A "no decision" is a separate outcome from a wrong call (requirement 4). Still open: how it is scored, whether its reason, Other text or reasoning goes to the grader, and how it is shown in history and reports. Owner: Keith.
 - **Age gate.** Minimum age to use the product, and whether to verify it or only ask. Owner: Keith, with attorney input.
 - **Beta users after launch.** Whether the beta users Keith enrolls get a lifetime free account. Owner: Keith.
 - **Self sign-up.** Whether people can create their own accounts, or only an admin creates them. Owner: Keith.
