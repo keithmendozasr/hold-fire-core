@@ -227,8 +227,8 @@ Keith writes every scenario. Each scenario has:
 ## Accounts and data
 
 - Accounts and attempt history are in scope.
-- Each attempt stores: user, scenario and scenario version, decision, reasoning text, score, feedback, covered and missed points, model ID, prompt version, token usage, timestamps, and grading status.
-- The trainee's reasoning text is stored. It may contain things people would not want shared (for example, a description of what they would do with a firearm), so treat it as sensitive: keep it in the cloud provider's default encrypted storage (no application-level encryption), restrict internal access, never use it in marketing, and never send it to any service other than the grading model.
+- Each attempt stores: user, scenario and scenario version, the scheduling it belongs to, whether it is a scheduled attempt or a replay, decision (Shoot, No Shoot, or "no decision" with its reason and any Other text), reasoning text, display time used, score, feedback, covered and missed points, model ID, prompt version, token usage, timestamps (image shown, image hidden, call made, and the rest), grading status, and run state (submitted, "no decision" submitted or abandoned).
+- The trainee's reasoning text, and any "no decision" Other text, is stored. It may contain things people would not want shared (for example, a description of what they would do with a firearm), so treat it as sensitive: keep it in the cloud provider's default encrypted storage (no application-level encryption), restrict internal access, never use it in marketing, and never send it to any service other than the grading model.
 - The retention period for reasoning text is undecided. Account deletion removes it (requirement 14).
 - Whether attempts are sent to the model provider under terms that exclude them from training should be confirmed for the chosen provider and stated in the privacy policy.
 - The privacy policy and terms of service are tracked in the Launch checklist.
@@ -257,7 +257,7 @@ This section states the product's requirements on the architecture. The decision
 
 ## Disclaimers and legal guardrails
 
-- **Training aid, not legal advice.** Shown on the landing page, acknowledged once before the first scenario, and shown on every result screen. Proposed wording: "Hold Fire is a training aid for practicing judgment. It is not legal advice, and a score is not a legal opinion on whether any use of force would be lawful. Self-defense law varies by jurisdiction; consult a qualified attorney and your local law." wording, to be reviewed.
+- **Training aid, not legal advice.** Shown on the landing page, acknowledged once before the first scenario (the acknowledgment is stored with the account, and the run cannot start without it), and shown on every result screen. Proposed wording: "Hold Fire is a training aid for practicing judgment. It is not legal advice, and a score is not a legal opinion on whether any use of force would be lawful. Self-defense law varies by jurisdiction; consult a qualified attorney and your local law." wording, to be reviewed.
 - **Grades and feedback are not legal conclusions.** The result screen and the feedback must not describe the call as legal, lawful, justified or unjustified in a legal sense. The prompt forbids legal-conclusion language, and feedback is checked for it (see Grading design).
 - **No third-party names or logos.** No NRA or other organization's names, logos or course names in the product or its marketing. Keith's NRA Pistol Instructor certification does not cover this product, so it is not used to endorse or certify it.
 - **No claim of certification or qualification.** Completing scenarios or high scores do not count toward any permit, license or course requirement, and the product does not say they do.
