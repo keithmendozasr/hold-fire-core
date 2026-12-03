@@ -109,8 +109,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 ## Open questions
 
-- **Reruns in authoring.** [0003](0003-scenario-authoring.md) 16.5 gives a scenario one release date; UF3.4 and UF3.5 need a scenario to be scheduled more than once. Touches 0003 and needs its owner's change. Owner: Keith.
-- **Replays in reporting.** Replays count toward a trainee's progression ([0001 Progression](0001-product-vision.md#progression)) and are kept and listed like any other attempt ([0006](0006-history-and-grade-disputes.md) 12.1). Still open: whether they count in the admin reports in [0007](0007-reporting.md). Owner: Keith.
+None. The reruns question moved to [0003](0003-scenario-authoring.md) and the replays-in-reports question to [0007](0007-reporting.md), the PRDs that own the changes.
 
 ## Out of scope for this release
 
