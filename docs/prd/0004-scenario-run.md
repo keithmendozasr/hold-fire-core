@@ -34,7 +34,7 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 
 ## Users and scenarios
 
-- **Trainee.** Opens the library, picks a scenario or takes the next one not yet done, acknowledges the disclaimer the first time, reads the context, taps Ready, sees the image, chooses Shoot or No Shoot within 5 seconds (or types why they did not choose), writes their reasoning and submits.
+- **Trainee.** Opens the library, picks a scenario or takes the next one not yet done, acknowledges the disclaimer the first time, reads the context, taps Ready, sees the image, chooses Shoot or No Shoot within 5 seconds, writes their reasoning and submits. A trainee who does not choose in time picks why they did not, which submits the attempt with no reasoning.
 - **Trainee who walks away.** Leaves the page or goes inactive for 5 minutes; the attempt is abandoned and they start over next time.
 
 ## Requirements
@@ -64,10 +64,10 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
     - "I got distracted or missed the start." (distraction; not a skill gap, so it must not count against the trainee in reporting, see [0007](0007-reporting.md))
     - "Other", with a required text box (not blank) of at most 200 characters.
 
-    The Other text is saved with the attempt for admin review, hidden from admins by default, under [0002](0002-accounts-and-admin-access.md)'s rules for reading reasoning text.
+    The Other text is saved with the attempt for admin review, hidden from admins by default, under [0002](0002-accounts-and-admin-access.md)'s rules for reading reasoning text. A "no decision" is never scored, and what the trainee sees afterwards depends on the reason picked, as set out in [0005](0005-grading-and-results.md) (ND.2). The Other text is never sent to the grader.
 - 4.3 The server records when the image was shown, when it hid and when the call was made, and decides whether the call was in time. The server's clock is the authority, and a call is in time if it is made within 5 seconds of the image hiding plus a 1-second tolerance for network delay and device clock skew.
-- 4.4 Submission requires a call (or "no decision" with its reason) and written reasoning.
-- 5.1 Reasoning must be at least 20 and at most 2,000 characters (0001's proposed limits), enforced on the server and shown in the field before submit.
+- 4.4 Submission requires either a call (Shoot or No Shoot) with written reasoning, or "no decision" with its reason. A "no decision" is submitted by picking its reason (and entering the Other text when Other is picked); written reasoning is not asked for.
+- 5.1 A call's reasoning must be at least 20 and at most 2,000 characters (0001's proposed limits), enforced on the server and shown in the field before submit.
 - 6.1 If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step, the attempt is abandoned and not scored. It cannot be resumed, because resuming would let them see the image again. The trainee has left when the page becomes hidden (the browser's `visibilitychange` event: switching tabs or apps, or locking the screen) or is closed or navigated away from. The browser reports this to the server; if the report never arrives, the 5-minute inactivity rule applies. If the session ends mid-attempt (sign-out, expiry or a disabled account), the attempt is abandoned the same way **(proposal)**.
 - 6.2 An attempt abandoned after Ready is stored as abandoned, so the completion share in [0007](0007-reporting.md) (0001 req 24) can count it.
 
@@ -75,7 +75,7 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 
 - **Training aid, not legal advice:** The disclaimer is acknowledged before the first scenario (UF1.1). Scenario text and images avoid legal framing, per [0003](0003-scenario-authoring.md).
 - **Third-party names and logos:** Images and context text are checked for third-party marks at authoring time ([0003](0003-scenario-authoring.md) CP.1). The run screens carry only Hold Fire branding.
-- **User-submitted text:** Reasoning and "no decision" text are stored as data and never shown to other users. They reach the grader only through the fenced prompt in [0005](0005-grading-and-results.md).
+- **User-submitted text:** Reasoning and "no decision" Other text are stored as data and never shown to other users. Reasoning reaches the grader only through the fenced prompt in [0005](0005-grading-and-results.md). The Other text is never sent to the grader.
 - **LLM output:** Not applicable; this feature makes no LLM call.
 
 ## Success metrics
@@ -90,11 +90,11 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
-| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.3, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the 5-second call and the edges of its 1-second tolerance, "no decision", the 5-minute inactivity abandon at each step, the abandon when the page is reported hidden, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
-| T2 | Server enforces the run (4.3, 4.4, 6.1, 6.2, UF1.1) | Integration | The attempt API refuses out-of-order steps (submit before Ready, a call after the window, starting before the disclaimer is acknowledged), stores the display time and timestamps, stores an attempt abandoned after Ready as abandoned, and abandons an attempt whose session ends mid-attempt (a later request on that session is refused). It checks that the API uses the T1 rules, not the rules again. |
+| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.3, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the 5-second call and the edges of its 1-second tolerance, "no decision" (submitted by its reason alone), the 5-minute inactivity abandon at each step, the abandon when the page is reported hidden, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
+| T2 | Server enforces the run (4.3, 4.4, 6.1, 6.2, UF1.1) | Integration | The attempt API refuses out-of-order steps (submit before Ready, a call after the window, a call without reasoning, a "no decision" without its reason, starting before the disclaimer is acknowledged), stores the display time and timestamps, stores an attempt abandoned after Ready as abandoned, and abandons an attempt whose session ends mid-attempt (a later request on that session is refused). It checks that the API uses the T1 rules, not the rules again. |
 | T3 | Image not viewable again before submit (3.1, 3.2) | Integration; Security; Exploratory | Integration: the image endpoint refuses before Ready, after hide and before submit. Security: a replayed image link, another user's attempt link, a guessed storage path, and a cached copy from our response headers are all refused or absent. Exploratory: back, reload, direct URL and browser dev tools. |
-| T4 | Reasoning and Other text length (5.1, 4.2) | Unit; Component | Unit: the server-side rules at their boundaries (reasoning 20 to 2,000 characters; Other text required when Other is picked, not blank, and at most 200). Component: the reasoning field and the Other text field show their messages and block submit. |
-| T5 | Call screen timeout (4.2) | Component | With a fake clock, the call screen switches to the "why didn't you choose" reason picker when the 5 seconds run out, and the Other text box appears only when Other is picked. |
+| T4 | Reasoning and Other text length (5.1, 4.2) | Unit; Component | Unit: the server-side rules at their boundaries (a call's reasoning 20 to 2,000 characters, and none required for a "no decision"; Other text required when Other is picked, not blank, and at most 200). Component: the reasoning field and the Other text field show their messages and block submit. |
+| T5 | Call screen timeout (4.2) | Component | With a fake clock, the call screen switches to the "why didn't you choose" reason picker when the 5 seconds run out, and the Other text box appears only when Other is picked. Picking a reason (with its Other text when needed) submits without a reasoning step. |
 | T6 | Library (UF3.1 to UF3.5) | Unit; Integration | Unit: the current-cycle choice with a fake clock (before, between and after release dates, around midnight US Eastern, and after a rerun), which scenarios a trainee may replay, and the done rule (a submitted attempt, including "no decision", marks a scheduling done; an abandoned attempt does not; a scenario scheduled again is not done until the trainee does that scheduling). Integration: the library API lists live scenarios only, marks the ones this trainee has done, and offers replays only once the current-cycle scenario is done. |
 | T7 | Main path (UF1.1, 1.1 to 4.4) | Frontend E2E | One run in a real browser: acknowledge the disclaimer, Ready, image, call, reasoning, submit. The same run continues to the result screen from [0005](0005-grading-and-results.md) with the stub LLM, since the two are built together. This is the only end-to-end test of the run. |
 | T8 | Page hidden is reported (6.1) | Component | With a fake `visibilitychange` event, the run screen reports the page as hidden to the attempt API. What the server does with the report is checked in T1 and T2, not here. |
@@ -107,7 +107,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 ## Open questions
 
-- **"No decision" scoring.** A "no decision" is a separate outcome from a wrong call (4.2). Still open: how it is scored, and whether its reason, Other text or reasoning is sent to the grader. Touches this PRD, [0005](0005-grading-and-results.md), [0006](0006-history-and-grade-disputes.md) and [0007](0007-reporting.md). Owner: Keith.
+- **"No decision" outcomes.** A "no decision" is a separate outcome from a wrong call (4.2) and is never scored. Still open: whether an attempt abandoned at the reason picker still counts as a "no decision" (under 6.1 it is abandoned today, so the timeout is lost), and whether replays count toward the decision rate and reason breakdown. Touches this PRD, [0006](0006-history-and-grade-disputes.md) and [0007](0007-reporting.md). Owner: Keith.
 - **Reruns in authoring.** [0003](0003-scenario-authoring.md) 16.5 gives a scenario one release date; UF3.4 and UF3.5 need a scenario to be scheduled more than once. Touches 0003 and needs its owner's change. Owner: Keith.
 - **Replays and progress.** Whether replays count toward a trainee's progress, and whether they appear in history ([0006](0006-history-and-grade-disputes.md)) and reporting ([0007](0007-reporting.md)). Owner: Keith.
 
