@@ -109,7 +109,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 ## Open questions
 
-None. The reruns question moved to [0003](0003-scenario-authoring.md) and the replays-in-reports question to [0007](0007-reporting.md), the PRDs that own the changes.
+None.
 
 ## Out of scope for this release
 
