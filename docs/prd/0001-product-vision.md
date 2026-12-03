@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.3 |
-| Date | 2026-11-29 |
+| Version | 0.4 |
+| Date | 2026-12-03 |
 | Author | Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
@@ -263,7 +263,7 @@ This section states the product's requirements on the architecture. The decision
 - **Media in-house.** Scenario images (and later video) live in Hold Fire's own storage, per Content pipeline.
 - Rust with Axum on AWS Lambda has been discussed only as a possibility. Serverless functions are one of the places where the portability requirement bites, so the ADR should weigh it against that.
 
-**ADRs expected (proposed).** An ADR is written when its decision is made, not ahead of the work. This list names the decisions the product already knows it will need, so PRDs can link to them:
+**ADRs expected.** An ADR is written when its decision is made, not ahead of the work. This list names the decisions the product already knows it will need, so PRDs can link to them:
 
 1. Portability and provider boundaries: the rule above turned into concrete interfaces, and what "can run on all three clouds" means for deployment (for example containers versus each cloud's functions service).
 2. Backend language, framework and hosting model.
@@ -409,3 +409,4 @@ Video and multi-image scenarios, tap-to-shoot timing, trainer and agency feature
 | 0.1 | 2026-11-26 | Initial draft of the iteration 1 product PRD. |
 | 0.2 | 2026-11-27 | Clean-up: status set to Accepted, duplicated rules consolidated, metric requirements and launch checklist added. |
 | 0.3 | 2026-11-29 | Reasoning text kept in the cloud provider's default encrypted storage instead of application-level encryption. |
+| 0.4 | 2026-12-03 | ADRs are written when their decisions are made, not before building. |
