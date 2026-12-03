@@ -55,13 +55,13 @@ Hold Fire targets that gap with short, repeatable scenarios that reward noticing
 
 1. **Landing and disclaimer.** The trainee lands on holdfire.app and meets the disclaimer as set out in Disclaimers and legal guardrails.
 2. **Sign in.** An account is required for everything, including trying a first scenario; there is no anonymous sample. The landing page shows a description with screenshots so visitors can decide whether they like what they see. In iteration 1 Keith creates beta accounts through the admin console; whether people can also sign up on their own is open (see Open questions).
-3. **Pick a scenario.** The trainee chooses from the library, or takes the next one they have not done. Scenarios they have already done are marked.
+3. **Pick a scenario.** The trainee takes the next scenario, which is the current-cycle scenario (the one with the latest release date that has arrived, in US Eastern time). Once they have done it, they can replay any released scenario from the library. Scenarios they have already done are marked. A replay is chosen by the trainee and is tracked separately from scheduled attempts, but it counts toward their progression like any other attempt. The rules are in [PRD 0004](0004-scenario-run.md).
 4. **Read the scenario.** The written context appears (where they are, what they hear, what is happening). There is no time limit on reading.
 5. **Ready.** The trainee taps Ready when they have read it.
-6. **See the image for 3 seconds.** One AI-generated image of the scene is shown full-screen for three seconds, then hidden. It cannot be replayed during the attempt.
-7. **Make the call.** The trainee picks Shoot or No Shoot within 5 seconds. If they do not choose in time, the attempt is recorded as "no decision", and the trainee is asked to type why they did not choose.
-8. **Explain the call.** The trainee types their reasoning: what they noticed, how they read it, and what they would do.
-9. **Submit and grade.** The answer is sent to the grader. The trainee sees a short wait state.
+6. **See the image for 3 seconds.** One AI-generated image of the scene is shown centered, scaled to fit within 80% of the viewport's width and height, with an overlay covering the rest of the page, for three seconds, then hidden. It cannot be replayed during the attempt.
+7. **Make the call.** The trainee picks Shoot or No Shoot within 5 seconds. If they do not choose in time, the attempt is recorded as "no decision", and the trainee is asked to say why they did not choose by picking a reason from a short list, or Other with a required text box. If they leave before picking one, the attempt is still recorded as "no decision", with distraction as the reason.
+8. **Explain the call.** The trainee types their reasoning: what they noticed, how they read it, and what they would do. A trainee who made no decision skips this step: picking their reason submits the attempt.
+9. **Submit and grade.** The answer is sent to the grader. The trainee sees a short wait state. A "no decision" is not scored, and the grader is called only for some reasons (see No-decision feedback).
 10. **See the result.** The result shows the score (a whole number from 0 to 5), the written feedback, the image again for review, and the disclaimer. The feedback discusses what the trainee got right and missed, and through that discussion makes clear what the scene showed. There is no separate "here is the answer" block.
 11. **Next or history.** The trainee can start another scenario or open their history.
 
@@ -74,13 +74,13 @@ Numbered so ADRs, issues and tests can cite them.
 1. The system must show a scenario's written context with no time limit and a Ready control.
 2. After Ready, the system must show the scenario's image for its display time (a per-scenario setting, default 3 seconds) and then hide it. The display time used is recorded with each attempt. People take in the gist of a scene in well under a second (Potter et al., 2014; Fei-Fei et al., 2007), so 3 seconds is a safe default; no study has found a best length, so the per-scenario setting and the logged time let it be tuned later (see the Hold Fire Training Research document).
 3. The image must not be viewable again until the attempt is submitted, including by browser back, reload, or opening the image URL directly. At minimum, the image should not be preloaded in a way that lets a trainee inspect it before Ready.
-4. The system must require a Shoot or No Shoot choice and a written reasoning before submission. The call must be made within 5 seconds of the image hiding. The clock starts when the image hides. Past that, the attempt is recorded as "no decision". The trainee must then type why they did not choose, and that text is saved with the attempt so an admin can see it when reviewing the user's actions.
+4. The system must require either a Shoot or No Shoot choice with written reasoning, or a "no decision" with its reason, before submission. The call must be made within 5 seconds of the image hiding. The clock starts when the image hides, and the server's clock decides whether the call was in time, with a 1-second tolerance for network delay and device clock skew. Past that, the attempt is recorded as "no decision", which is a separate outcome from a wrong call. The trainee must then say why they did not choose by picking one fixed reason: scene reading, cue interpretation, hesitation, fear of error, pace, distraction or Other. Distraction is not a skill gap, so it must not count against the trainee in reporting. Other has a required text box of at most 200 characters. That text is saved with the attempt so an admin can see it when reviewing the user's actions, but it is hidden from admins by default, under the permission in requirement 17. A "no decision" is submitted by its reason alone (with the Other text when Other is picked); no written reasoning is asked for. If the trainee leaves, or is inactive for 5 minutes, after the call window has closed and before picking a reason, the attempt is still recorded as a "no decision", with distraction as the reason because none arrived, so the timeout is not lost. The wording of each reason is in [PRD 0004](0004-scenario-run.md).
 5. The reasoning field must enforce a maximum length (proposed 2,000 characters) and a minimum (proposed 20 characters) so an empty or one-word answer is caught before it costs a grading call.
-6. If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step of the scenario, the attempt is abandoned and not scored. Resuming would let them see the image again.
+6. If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step of the scenario, the attempt is abandoned and not scored, unless the call window had already closed with no call, which is a "no decision" with distraction as the reason (requirement 4). Resuming would let them see the image again. The trainee has left when the page becomes hidden (switching tabs or apps, or locking the screen) or is closed or navigated away from. An attempt abandoned after Ready is stored as abandoned, so the completion share in requirement 24 can count it.
 
 ### Grading and results
 
-7. The system must grade each submitted attempt as described in Grading design and show the score and feedback.
+7. The system must grade each submitted attempt that has a call as described in Grading design and show the score and feedback. A "no decision" is never scored; it gets feedback or reflection questions for some reasons, as set out in No-decision feedback.
 8. The decision (Shoot or No Shoot) must be checked against the scenario's correct decision in code. A wrong call scores 0 regardless of the reasoning.
 9. The result screen must show the disclaimer, and grades and feedback must not read as legal conclusions, as set out in Disclaimers and legal guardrails.
 10. If grading fails after retries, the system must save the attempt as "not graded", tell the trainee, and let them retry grading without redoing the scenario.
@@ -93,6 +93,15 @@ Numbered so ADRs, issues and tests can cite them.
 
 11. The trainee must be able to see a list of their past attempts with scenario title, date, call, score, and open any one to see their reasoning and the feedback.
 12. If the trainee repeats a scenario, each attempt is kept separately.
+
+### Progression
+
+The trainee's progression view (how their calls change over time) is built after iteration 1, as [PRD 0006](0006-history-and-grade-disputes.md) sets out. The measures are defined here so that each attempt is stored in a form that supports them. They are computed over a trainee's submitted attempts, including "no decision" ones, and never over abandoned attempts. A replay counts exactly like a first attempt; the attempt still records whether it was scheduled or a replay, so the view can show how many times each scenario has been redone.
+
+- **Decision rate:** attempts with a call, divided by attempts with a call plus "no decision" attempts whose reason is not distraction. A "no decision" with distraction as the reason, whether the trainee picked it or the system recorded it because they left at the reason picker, is left out of the rate, because distraction is not a skill gap (requirement 4).
+- **Wrong-call rate:** wrong calls divided by attempts with a call. A "no decision" is never a wrong call.
+- **Reason breakdown:** the number of "no decision" attempts for each reason, distraction included, so the trainee can see what is leading to not deciding. The reasons are the trainee's own report, not a measured cause.
+- **Drill-down:** for each scenario, how many times the trainee has done it (scheduled attempt and replays) and their measures for it.
 
 ### Grade disputes
 
@@ -110,7 +119,7 @@ Iteration 1 is a beta meant to collect feedback, so trainees must be able to fla
 ### Admin console
 
 15. The system must provide an admin console, available only to admin accounts, for managing scenarios, users, discount codes and similar operational data.
-16. Scenarios: an admin must be able to add, edit, preview, test-grade, schedule a release date, publish and unpublish a scenario, and upload its image. Editing a published scenario's image, description, expected answer, sample answers or correct decision must create a new version, and past attempts must keep pointing to the version they were graded against.
+16. Scenarios: an admin must be able to add, edit, preview, test-grade, schedule a release date (including scheduling an earlier scenario again), publish and unpublish a scenario, and upload its image. Editing a published scenario's image, description, expected answer, sample answers or correct decision must create a new version, and past attempts must keep pointing to the version they were graded against.
 17. Users: an admin must be able to find a user, see their account status and attempt count, disable or re-enable an account, and carry out a deletion request as set out in requirement 14. Admins should not be able to read a user's reasoning text by default; access to it should be a separate, logged permission, since that text is sensitive.
 18. Discount codes: an admin must be able to create, expire and see redemptions of discount and promotional codes, including codes for trainers and agencies. This depends on payments being in scope (see Open questions).
 19. Admin actions must be recorded in an audit log (who, what, when).
@@ -160,6 +169,16 @@ Asking for covered and missed points before the score tends to make scoring stea
 - The skill being trained is reading the scene, so a score rests mainly on which decisive cues the trainee noticed and how they read them. Intuitive expertise forms only when the scene has valid cues and feedback points at them (Kahneman & Klein, 2009).
 - The grader and the feedback refer only to what the trainee could see and read at the moment of decision. Scenario text never reveals what happened next. People judge the same decision better or worse depending on its outcome, even when the outcome could not have been known (Baron & Hershey, 1988).
 
+### No-decision feedback
+
+A "no decision" is never scored. Its score is null, not 0, so it is not a wrong call and does not enter the average score. What the trainee gets back depends on the reason they picked (the reasons are set out in [PRD 0004](0004-scenario-run.md) 4.2):
+
+- **Scene reading, cue interpretation, hesitation and Other:** one grader call returns feedback on what was worth looking at in the scene: the decisive cues from the expected answer, and what to look for next time. The feedback rules below apply (no praise or blame, no comparison with other users, no legal conclusions, no sign that it is quoting an answer key).
+- **Fear of error:** one grader call returns 1 to 3 questions for the trainee to think about, based on the expected answer. The questions point at the decisive cues without saying what to conclude from them, and they never state or hint at the correct decision.
+- **Pace and distraction:** no grader call, including for a trainee who left at the reason picker, whose reason is recorded as distraction. The result says that no call was made and shows the disclaimer.
+
+The grader's inputs are the scenario context, the image description, the expected answer and the reason as a fixed code, all trusted content. There is no trainee reasoning, and the Other text is never sent, so no trainee-written text reaches the grader for a "no decision" and there is nothing to fence. The output is schema-enforced: `feedback` (a string) or `questions` (a list of 1 to 3 strings), with no `score`, `points_covered` or `points_missed`. Validation, the banned-phrase check and the retry budget are the same as in Validation and retry, and an attempt that still fails is "not graded" and can be retried like any other.
+
 ### Feedback and the correct answer
 
 The correct reading of the scene is not shown as its own block. The feedback discusses the trainee's answer point by point and, in doing so, says what the scene actually showed, for example "you read the object as a possible weapon; it was a rolled-up church bulletin, and the lit church behind him with people inside was the clue that an event had just let out." The prompt must ask for this style and must forbid legal conclusions ("this would be justified", "you would be charged"). Feedback must name the decisive cues the trainee caught or missed and what to look for next time. It must not praise, blame or judge the person, and must not compare them with other users; feedback aimed at the person rather than the task can make performance worse (Kluger & DeNisi, 1996; Wisniewski, Zierer & Hattie, 2020; Shute, 2008). Feedback may reuse wording from the expected answer word for word, but it must not say or suggest that it is quoting an expected answer or answer key.
@@ -204,7 +223,7 @@ Keith writes every scenario. Each scenario has:
 | Expected answer | The points a strong answer covers. |
 | Sample answers | Example answers for 0 (right call, no valid scene reading), 3 and 5, sent to the grader as trusted content. |
 | Display time | Seconds the image is shown (default 3). |
-| Release date | When the scenario goes live; used for scheduling and for the release-to-run report. |
+| Release date | When the scenario goes live, read in US Eastern time; used for scheduling and for the release-to-run report. An earlier scenario can be scheduled again, and each scheduling has its own release date. |
 | Tags | Setting, difficulty, decision. |
 | Version | A new version is created as set out in requirement 16. |
 
@@ -227,8 +246,8 @@ Keith writes every scenario. Each scenario has:
 ## Accounts and data
 
 - Accounts and attempt history are in scope.
-- Each attempt stores: user, scenario and scenario version, decision, reasoning text, score, feedback, covered and missed points, model ID, prompt version, token usage, timestamps, and grading status.
-- The trainee's reasoning text is stored. It may contain things people would not want shared (for example, a description of what they would do with a firearm), so treat it as sensitive: keep it in the cloud provider's default encrypted storage (no application-level encryption), restrict internal access, never use it in marketing, and never send it to any service other than the grading model.
+- Each attempt stores: user, scenario and scenario version, the scheduling it belongs to, whether it is a scheduled attempt or a replay, decision (Shoot, No Shoot, or "no decision" with its reason and any Other text), reasoning text (none for a "no decision"), display time used, score (null for a "no decision"), feedback or reflection questions, covered and missed points, model ID, prompt version, token usage, timestamps (image shown, image hidden, call made, and the rest), grading status, and run state (submitted, "no decision" submitted or abandoned).
+- The trainee's reasoning text, and any "no decision" Other text, is stored. It may contain things people would not want shared (for example, a description of what they would do with a firearm), so treat it as sensitive: keep it in the cloud provider's default encrypted storage (no application-level encryption), restrict internal access, never use it in marketing, and never send it to any service other than the grading model. The "no decision" Other text is not sent even to the grading model.
 - The retention period for reasoning text is undecided. Account deletion removes it (requirement 14).
 - Whether attempts are sent to the model provider under terms that exclude them from training should be confirmed for the chosen provider and stated in the privacy policy.
 - The privacy policy and terms of service are tracked in the Launch checklist.
@@ -257,7 +276,7 @@ This section states the product's requirements on the architecture. The decision
 
 ## Disclaimers and legal guardrails
 
-- **Training aid, not legal advice.** Shown on the landing page, acknowledged once before the first scenario, and shown on every result screen. Proposed wording: "Hold Fire is a training aid for practicing judgment. It is not legal advice, and a score is not a legal opinion on whether any use of force would be lawful. Self-defense law varies by jurisdiction; consult a qualified attorney and your local law." wording, to be reviewed.
+- **Training aid, not legal advice.** Shown on the landing page, acknowledged once before the first scenario (the acknowledgment is stored with the account, and the run cannot start without it), and shown on every result screen. Proposed wording: "Hold Fire is a training aid for practicing judgment. It is not legal advice, and a score is not a legal opinion on whether any use of force would be lawful. Self-defense law varies by jurisdiction; consult a qualified attorney and your local law." wording, to be reviewed.
 - **Grades and feedback are not legal conclusions.** The result screen and the feedback must not describe the call as legal, lawful, justified or unjustified in a legal sense. The prompt forbids legal-conclusion language, and feedback is checked for it (see Grading design).
 - **No third-party names or logos.** No NRA or other organization's names, logos or course names in the product or its marketing. Keith's NRA Pistol Instructor certification does not cover this product, so it is not used to endorse or certify it.
 - **No claim of certification or qualification.** Completing scenarios or high scores do not count toward any permit, license or course requirement, and the product does not say they do.
@@ -321,7 +340,7 @@ Automated tests are written as part of building each requirement, not afterwards
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
-| T1 | Attempt timing: 3-second image, 5-second call clock, "no decision", 5-minute inactivity abandon (2, 4, 6) | Unit; Frontend E2E | Unit: the attempt state machine with a fake clock, covering every timeout and state change. Timing logic is pure, so this is the cheap, exact place to test it. Frontend E2E: one main-path run (disclaimer acknowledgment, Ready, image, call, reasoning, result) proves the pieces are wired together in a real browser. |
+| T1 | Attempt timing and run rules: image display time, 5-second call clock with its 1-second server tolerance, "no decision" and its reason, page-hidden and 5-minute inactivity abandon (2, 4, 6, Disclaimers) | Unit; Integration; Frontend E2E | Unit: the attempt state machine with a fake clock, covering every timeout and state change, the edges of the tolerance, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the cheap, exact place to test it. Integration: the attempt API uses those rules and refuses out-of-order steps (submit before Ready, a call after the window, starting before the disclaimer is acknowledged), stores the display time and timestamps, and stores an attempt abandoned after Ready as abandoned. Frontend E2E: one main-path run (disclaimer acknowledgment, Ready, image, call, reasoning, result) proves the pieces are wired together in a real browser. |
 | T2 | Image not viewable again before submit (3) | Integration; Exploratory | Integration: the image endpoint refuses the image before Ready, after it hides, and before submit. The server has to enforce this, so the test hits the API. Exploratory: back, reload, direct URL and browser dev tools, which automation covers poorly. |
 | T3 | Reasoning length limits (5) | Unit; Component | Unit: the server-side rule (minimum, maximum, boundaries). Component: the field shows the message and blocks submit. |
 | T4 | Wrong call scores 0 and is recorded (8, Scoring rules) | Unit; Integration | Unit: score calculation ignores the grader's score on a wrong call. Integration: the attempt is saved with 0 and the grader's feedback, so history and progression can use it. |
@@ -336,6 +355,8 @@ Automated tests are written as part of building each requirement, not afterwards
 | T13 | History, repeats and grade disputes (11, 12, Grade disputes) | Integration; Component | Integration: repeated attempts are stored separately, and a flag with its note shows up in the admin list with prompt and model versions. Component: the flag control on the result and history views. |
 | T14 | Reporting (20, 21, 22, 24, 25) | Unit; Integration | Unit: the aggregation math (completions, average score, release-to-first-run time, Shoot/No Shoot split, wrong-call share, flags, completion share, cost per grade) on fixed data. Integration: report responses contain no reasoning text, and an attempt abandoned after Ready is stored so it counts in the completion share. |
 | T15 | Grading latency and usage recording (23, 25) | Unit; Integration; Backend E2E (LLM) | Unit: the submit-to-graded time is computed with a fake clock, including time spent on retries. Integration: a graded attempt is saved with its grading time and the token usage from the stub LLM's response. Backend E2E: the calibration run reports 95th-percentile grading time against the 10-second target, since only the real model shows real latency. |
+| T16 | No-decision feedback (4, 7, No-decision feedback) | Unit; Integration; Component; Exploratory | Unit: which of the seven reasons call the grader, that the request carries the reason code and never the Other text, and that the output schema accepts `feedback` or 1 to 3 `questions` and rejects a score, no questions or more than 3. Integration: a "no decision" is stored with a null score and its feedback or questions, and one with pace or distraction (including one recorded because the trainee left at the picker) makes no grader call. Component: the result screen shows feedback, questions or the no-call note, with the disclaimer and no score. Exploratory: read real feedback and questions for hints of the correct decision or legal-sounding language. |
+| T17 | Progression measures (Progression) | Unit | On fixed data, built with the progression view: the decision rate leaves out distraction and abandoned attempts, the wrong-call rate never counts a "no decision", replays count like first attempts, the reason breakdown includes distraction, the per-scenario redo count, and a trainee with no attempts or no calls. The math is pure, so it is tested here once. |
 
 **Exploratory testing.** Each feature PR lists the charters it ran and their results. The cheapest way to record them is a checklist in the PR description, using the "Exploratory testing" section of the PR template. It has one line per charter: the charter, the result (pass, or a link to the issue it found) and a short note. Attach a screenshot only when something fails. This needs no extra tooling, and the record merges with the PR. Starting charters for iteration 1:
 
@@ -366,9 +387,9 @@ Automated tests are written as part of building each requirement, not afterwards
 
 - **Grading model.** Sonnet 5.5 versus a cheaper model, decided by the calibration set and cost per grade. Owner: Keith.
 - **Retention of reasoning text.** How long attempts are kept (for example, until account deletion, or a fixed period). Owner: Keith, with attorney input.
-- **Replay and library size.** How many scenarios at beta launch, how often new ones publish, and whether repeating a scenario counts toward history and progress. Owner: Keith.
-- **Spaced resurfacing.** Spaced practice beats massed practice (Cepeda et al., 2006 and 2008; Dunlosky et al., 2013), which supports bringing earlier scenarios back on a schedule alongside new releases. Whether to do this, and how, belongs in the Scenario run PRD. Owner: Keith.
-- **No-decision scoring.** How a "no decision" attempt is scored (for example 0, like a wrong call) and shown in history and reports. Owner: Keith.
+- **Replay and library size.** How many scenarios at beta launch and how often new ones publish. Replays are allowed, are tracked separately from scheduled attempts, and count toward progression like any other attempt (see Progression and [PRD 0004](0004-scenario-run.md)). Owner: Keith.
+- **Spaced resurfacing.** Spaced practice beats massed practice (Cepeda et al., 2006 and 2008; Dunlosky et al., 2013), which supports bringing earlier scenarios back on a schedule alongside new releases. For now there is no automatic schedule: bringing an earlier scenario back is the admin's call, made by scheduling it again ([PRD 0004](0004-scenario-run.md) UF3.5). Whether to automate it later waits on the learning-outcomes research. Owner: Keith.
+- **No decision in history, progression and reports.** A "no decision" is a separate outcome from a wrong call (requirement 4) and is never scored (see No-decision feedback). Its place in the trainee's progression is set out in Progression. Still open: how it is shown in history, whether its feedback can be flagged, and how it counts in admin reports. Owner: Keith.
 - **Age gate.** Minimum age to use the product, and whether to verify it or only ask. Owner: Keith, with attorney input.
 - **Beta users after launch.** Whether the beta users Keith enrolls get a lifetime free account. Owner: Keith.
 - **Self sign-up.** Whether people can create their own accounts, or only an admin creates them. Owner: Keith.
