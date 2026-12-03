@@ -51,7 +51,7 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 **Run (0001 req 1 to 6)**
 
 - 1.1 The scenario's context text is shown with no time limit and a Ready control.
-- 2.1 After Ready, the image is shown full-screen for the scenario's display time and then hidden. The display time used is recorded with the attempt.
+- 2.1 After Ready, the image is shown centered, scaled to fit within 80% of the viewport's width and height with its aspect ratio kept, for the scenario's display time and then hidden. An overlay covers the rest of the page while the image is shown. The display time used is recorded with the attempt.
 - 3.1 The server must refuse the image before Ready, after it hides, and before the attempt is submitted, including on browser back, reload or direct URL. The mechanism (for example a single-use, attempt-bound link issued at Ready) is decided in the Media storage ADR.
 - 3.2 The image must not be preloaded in a way that lets the trainee inspect it before Ready.
 - 4.1 The call clock starts when the image hides. The trainee must choose Shoot or No Shoot within 5 seconds.

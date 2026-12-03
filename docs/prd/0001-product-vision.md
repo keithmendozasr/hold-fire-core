@@ -58,7 +58,7 @@ Hold Fire targets that gap with short, repeatable scenarios that reward noticing
 3. **Pick a scenario.** The trainee takes the next scenario, which is the current-cycle scenario (the one with the latest release date that has arrived, in US Eastern time). Once they have done it, they can replay any released scenario from the library. Scenarios they have already done are marked. A replay is chosen by the trainee and is tracked separately from scheduled attempts. The rules are in [PRD 0004](0004-scenario-run.md).
 4. **Read the scenario.** The written context appears (where they are, what they hear, what is happening). There is no time limit on reading.
 5. **Ready.** The trainee taps Ready when they have read it.
-6. **See the image for 3 seconds.** One AI-generated image of the scene is shown full-screen for three seconds, then hidden. It cannot be replayed during the attempt.
+6. **See the image for 3 seconds.** One AI-generated image of the scene is shown centered, scaled to fit within 80% of the viewport's width and height, with an overlay covering the rest of the page, for three seconds, then hidden. It cannot be replayed during the attempt.
 7. **Make the call.** The trainee picks Shoot or No Shoot within 5 seconds. If they do not choose in time, the attempt is recorded as "no decision", and the trainee is asked to say why they did not choose by picking a reason from a short list, or Other with a required text box.
 8. **Explain the call.** The trainee types their reasoning: what they noticed, how they read it, and what they would do.
 9. **Submit and grade.** The answer is sent to the grader. The trainee sees a short wait state.
