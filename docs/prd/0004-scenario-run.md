@@ -45,7 +45,7 @@ The training value rests on a short, fair, unrepeatable look at the scene follow
 - UF3.1 The library lists live scenarios only (visibility rule from [0003](0003-scenario-authoring.md) 16.5 and 16.6).
 - UF3.2 Scenarios the trainee has already done are marked. "Done" is per scheduling, so a scenario scheduled again is not done until the trainee does that scheduling. A scheduling is done once an attempt at it is submitted, including a "no decision", even one recorded because the trainee left at the reason picker.
 - UF3.3 The trainee can take the next scenario, which is the current-cycle scenario: the scenario with the latest admin-scheduled release date on or before today, with release dates and today read in US Eastern time. It stays current until the admin schedules another, so after the last scheduled date it is current indefinitely. For example, with scenario 1 scheduled for 2026-11-30 and scenario 2 for 2026-12-18, scenario 1 is current on 2026-12-14 and scenario 2 is current from 2026-12-18, including on 2027-01-05.
-- UF3.4 A trainee who has done the current-cycle scenario can replay any scenario whose release date has arrived, including the current-cycle scenario and, when the current-cycle scenario is a rerun, its earlier schedulings. A replay is chosen by the trainee and is tracked separately from scheduled attempts.
+- UF3.4 A trainee who has done the current-cycle scenario can replay any scenario whose release date has arrived, including the current-cycle scenario and, when the current-cycle scenario is a rerun, its earlier schedulings. A replay is chosen by the trainee and is tracked separately from scheduled attempts, but it counts toward the trainee's progression like any other attempt ([0001 Progression](0001-product-vision.md#progression)).
 - UF3.5 When an admin schedules an earlier scenario again, it becomes the current-cycle scenario from its new release date, and a trainee's first attempt in that scheduling is scored like a first attempt at any current-cycle scenario. There is no automatic spaced schedule for now; bringing a scenario back is the admin's call.
 
 **Run (0001 req 1 to 6)**
@@ -109,9 +109,8 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 ## Open questions
 
-- **"No decision" outcomes.** A "no decision" is a separate outcome from a wrong call (4.2) and is never scored. Still open: whether replays count toward the decision rate and reason breakdown. Touches this PRD, [0006](0006-history-and-grade-disputes.md) and [0007](0007-reporting.md). Owner: Keith.
 - **Reruns in authoring.** [0003](0003-scenario-authoring.md) 16.5 gives a scenario one release date; UF3.4 and UF3.5 need a scenario to be scheduled more than once. Touches 0003 and needs its owner's change. Owner: Keith.
-- **Replays and progress.** Whether replays count toward a trainee's progress, and whether they appear in history ([0006](0006-history-and-grade-disputes.md)) and reporting ([0007](0007-reporting.md)). Owner: Keith.
+- **Replays in reporting.** Replays count toward a trainee's progression ([0001 Progression](0001-product-vision.md#progression)) and are kept and listed like any other attempt ([0006](0006-history-and-grade-disputes.md) 12.1). Still open: whether they count in the admin reports in [0007](0007-reporting.md). Owner: Keith.
 
 ## Out of scope for this release
 
