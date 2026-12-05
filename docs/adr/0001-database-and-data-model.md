@@ -1,6 +1,6 @@
 # ADR-0001: Database and data model
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** Keith Mendoza (product owner and code owner)
 - **Related PRDs:** PRD-0001, PRD-0002 (also listed by PRD-0003, PRD-0004, PRD-0006 and PRD-0007)
