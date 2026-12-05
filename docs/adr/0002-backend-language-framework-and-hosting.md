@@ -27,7 +27,7 @@ The forces on it:
 **Hosting.** We will ship the backend as an OCI container image and run it on a managed container service. The realistic equivalents are AWS ECS on Fargate (or App Runner), Google Cloud Run and Azure Container Apps, so the same image runs on all three. Which cloud hosts the first deployment is decided closer to deployment. To keep the image portable:
 
 - The image is built from Microsoft's .NET 10 ASP.NET runtime base image, using the chiseled-extra variant: minimal and non-root like the plain chiseled image, but with the time zone data and ICU that UF3.3's US Eastern release dates (`America/New_York`) need.
-- Configuration comes from environment variables and the standard .NET configuration providers. Secrets are injected by the host as configuration, not read through a cloud's SDK, except the Data Protection key ring (below).
+- Configuration comes from environment variables and the standard .NET configuration providers. Secrets, including the Data Protection key ring (below), are injected by the host as configuration, not read through a cloud's SDK.
 - The container exposes liveness and readiness health endpoints.
 - Any cloud-specific service (storage, identity, email, secret store, the LLM provider) is reached only through an interface owned by Hold Fire, as the provider ADRs decide.
 
@@ -37,10 +37,11 @@ The forces on it:
 
 **Logging and observability.** Logs are structured JSON written to standard output. Traces and metrics use OpenTelemetry and are exported over OTLP, so any cloud's monitoring, or a local collector or dashboard in the compose stack, can receive them. Reasoning text and "no decision" Other text are sensitive ([0001 Accounts and data](../prd/0001-product-vision.md#accounts-and-data)) and must never be written to logs, traces or metrics, including request-body, exception and database-command logging. Request and response body logging stays off for the endpoints that carry that text.
 
-**Data Protection keys.** ASP.NET Core signs and encrypts cookies with a key ring that by default lives in the container's filesystem, so a redeploy or a second instance would sign everyone out, which abandons their running attempts (0004 6.1). The key ring is kept behind a Hold Fire-owned key repository (an `IXmlRepository` implementation):
+**Data Protection keys.** ASP.NET Core signs and encrypts cookies with a key ring that by default lives in the container's filesystem, so a redeploy or a second instance would sign everyone out, which abandons their running attempts (0004 6.1). The key ring is kept in the cloud's secret store (Azure Key Vault, AWS Secrets Manager or Google Secret Manager) and the app only reads it:
 
-- **Deployed environments:** the cloud's secret store (Azure Key Vault, AWS Secrets Manager or Google Secret Manager). The app's identity may read and write only its own key-ring secrets, so ASP.NET Core can create and rotate keys as usual.
-- **Local development and the compose stack:** the key ring is supplied through an environment variable, and automatic key creation is turned off there, because the app cannot write back to it.
+- **Injected, read-only.** The host injects the key ring into the container from the secret store, as an environment variable. Locally and in the compose stack, the same environment variable is set directly. The app loads it through a Hold Fire-owned read-only key repository (an `IXmlRepository` implementation) with automatic key creation turned off, so the app holds no cloud SDK and no write access to the secret store, and runs the same code everywhere. Every instance uses the same Data Protection application name, so all instances read each other's cookies.
+- **Rotated outside the app.** A scheduled rotation job (a small command-line tool in the same solution, run as the host's scheduled job) adds a new key to the stored ring with an activation date at least 2 days ahead, keeps the older keys so existing cookies still decrypt, and then triggers a rolling restart so running instances load the new ring before the key activates. Containers that start after the rotation, including every cold start from zero, get the new ring without a forced restart. A host that updates a mounted secret file in place may load the ring from that file instead, since Data Protection re-reads its key ring about once a day, but restarts are the method that works on every host.
+- **Monitored, never fatal.** The app checks its key ring at startup and periodically. When the active key is close to expiry, or the app has fallen back to an expired key, it logs a warning, emits a metric and reports its health as degraded, not failed, so an alert shows that rotation is broken. The app never stops itself over a stale ring: a restart would load the same stale ring, and every instance would crash-loop over a problem that does not break sign-in.
 
 **Backend test tooling.**
 
@@ -57,7 +58,7 @@ The forces on it:
 - Integration tests and the compose stack need a container runtime on developer machines and in CI. Docker Desktop is free for personal use and small businesses; Podman or Rancher Desktop are alternatives if that changes.
 - Every new provider adapter needs a local stand-in (a container, a file-based implementation or a stub) before it can merge, or the Docker Desktop test fails.
 - Because time-based rules are evaluated on read and write, a stored attempt can show an out-of-date state until it is next touched or the scheduled sweep runs. Reports must either run after the sweep or apply the same rules when they read.
-- The Data Protection key repository is one more provider boundary with three cloud adapters to build over time. The app's identity needs write access to its key-ring secrets in each cloud's secret store.
+- Key rotation is Hold Fire's job, not the framework's: the rotation job has to run reliably, and an alert on the key-ring health metric has to exist before the first deployment. The rotation job, not the app, needs write access to the key-ring secret, through each cloud's CLI or a small adapter in the job.
 - Keeping sensitive text out of logs is an ongoing obligation: new logging, tracing or error handling around attempt endpoints must be checked against it.
 - Because timing rules read from `TimeProvider`, the server's clock is the only clock the rules see, and the unit tests can drive every timeout exactly.
 - Developers who know only controller-based ASP.NET face a small learning curve. The feature-folder layout keeps endpoints easy to find.
@@ -75,6 +76,7 @@ The forces on it:
 - **VSTest.** The older test runner. Microsoft.Testing.Platform is its replacement, runs tests as plain executables and is supported by `dotnet test` in .NET 10.
 - **The plain chiseled image.** Smaller, but it lacks time zone data and ICU, so `America/New_York` lookups would fail.
 - **Data Protection keys in the database or blob storage.** Both are supported by ASP.NET Core, but the code owner wants keys in a secret store, where access is narrower and audited.
+- **The app rotating its own keys in the secret store.** Rotation would be automatic, but the web app would need write access and a key-writing adapter with a cloud SDK for each cloud. The ready-made packages store the ring in blob storage or Parameter Store rather than the secret store, so these would be custom code that has to handle concurrent writes from several instances.
 - **In-memory timers for timeouts.** Lost on restart and silent when the host stops the CPU between requests.
 
 ## Dependencies and licensing
