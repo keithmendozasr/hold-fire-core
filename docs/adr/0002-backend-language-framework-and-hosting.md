@@ -24,16 +24,28 @@ The forces on it:
 
 **Framework and API style.** We will use ASP.NET Core with Minimal APIs, organized by feature: each feature (for example attempts, library) keeps its endpoint mappings, service and rules together. Endpoints return typed results (`Results<...>`) so every possible response is in the signature and in the generated OpenAPI document. Endpoints stay thin. Product rules such as the attempt state machine live in plain classes with no HTTP dependency, and they take time from `TimeProvider`, never from `DateTime.UtcNow`.
 
-**Hosting.** We will ship the backend as an OCI container image and run it on a managed container service. The realistic equivalents are AWS ECS on Fargate (or App Runner), Google Cloud Run and Azure Container Apps, so the same image runs on all three. To keep that true:
+**Hosting.** We will ship the backend as an OCI container image and run it on a managed container service. The realistic equivalents are AWS ECS on Fargate (or App Runner), Google Cloud Run and Azure Container Apps, so the same image runs on all three. Which cloud hosts the first deployment is decided closer to deployment. To keep the image portable:
 
-- The image is built from Microsoft's .NET 10 ASP.NET runtime base image, using a chiseled (minimal, non-root) variant.
-- Configuration comes from environment variables and the standard .NET configuration providers. Secrets are injected by the host, not read from a cloud's SDK.
-- The container exposes liveness and readiness health endpoints and logs to standard output.
-- Any cloud-specific service (storage, identity, email, the LLM provider) is reached only through an interface owned by Hold Fire, as the provider ADRs decide.
+- The image is built from Microsoft's .NET 10 ASP.NET runtime base image, using the chiseled-extra variant: minimal and non-root like the plain chiseled image, but with the time zone data and ICU that UF3.3's US Eastern release dates (`America/New_York`) need.
+- Configuration comes from environment variables and the standard .NET configuration providers. Secrets are injected by the host as configuration, not read through a cloud's SDK, except the Data Protection key ring (below).
+- The container exposes liveness and readiness health endpoints.
+- Any cloud-specific service (storage, identity, email, secret store, the LLM provider) is reached only through an interface owned by Hold Fire, as the provider ADRs decide.
+
+**Runs on Docker Desktop.** The whole service (the API, PostgreSQL, media storage, and stubs for the LLM and email) must run with `docker compose up` on a developer machine, with no cloud account. This is the working test of loose coupling: anything that only runs inside one cloud fails it. CI checks it by building the image and starting the compose stack.
+
+**No reliance on background CPU.** Hosts that scale to zero may throttle or stop the CPU between requests. Time-based rules (the 5-minute inactivity abandon, the call window closing) are therefore worked out from stored timestamps whenever an attempt is read or written, never from an in-memory timer. Work that has to happen without a request, such as a sweep that brings stored attempt states up to date for reports, runs as a separate scheduled job, which every host and Docker Compose can run.
+
+**Logging and observability.** Logs are structured JSON written to standard output. Traces and metrics use OpenTelemetry and are exported over OTLP, so any cloud's monitoring, or a local collector or dashboard in the compose stack, can receive them. Reasoning text and "no decision" Other text are sensitive ([0001 Accounts and data](../prd/0001-product-vision.md#accounts-and-data)) and must never be written to logs, traces or metrics, including request-body, exception and database-command logging. Request and response body logging stays off for the endpoints that carry that text.
+
+**Data Protection keys.** ASP.NET Core signs and encrypts cookies with a key ring that by default lives in the container's filesystem, so a redeploy or a second instance would sign everyone out, which abandons their running attempts (0004 6.1). The key ring is kept behind a Hold Fire-owned key repository (an `IXmlRepository` implementation):
+
+- **Deployed environments:** the cloud's secret store (Azure Key Vault, AWS Secrets Manager or Google Secret Manager). The app's identity may read and write only its own key-ring secrets, so ASP.NET Core can create and rotate keys as usual.
+- **Local development and the compose stack:** the key ring is supplied through an environment variable, and automatic key creation is turned off there, because the app cannot write back to it.
 
 **Backend test tooling.**
 
 - **NUnit 4** is the test framework for the unit, integration, security and backend E2E (LLM) layers, using its constraint-model assertions (`Assert.That`). No separate assertion library is added.
+- **Test runner:** Microsoft.Testing.Platform, through NUnit's runner support, with `dotnet test` set to use it. VSTest is not used.
 - **Fake clock:** `FakeTimeProvider` from `Microsoft.Extensions.TimeProvider.Testing`, paired with the `TimeProvider` used in production code.
 - **Integration layer:** the API is hosted in-process with `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) against a real PostgreSQL started with Testcontainers for .NET. The stub LLM and storage fakes are swapped in through dependency injection.
 - **Fakes:** hand-written fakes behind Hold Fire's own interfaces. A mocking library is added only when a hand-written fake becomes unreasonable, and that addition gets its own review for license.
@@ -42,7 +54,11 @@ The forces on it:
 
 - One image runs on all three clouds. Moving clouds means changing the deployment configuration and the provider adapters, not the application.
 - A container is always billed, or scales from zero with a cold start, depending on the host's settings. A cold start of a few seconds on the first request is acceptable for the beta. If it is not, minimum-instance settings fix it on all three hosts. Native AOT, which Minimal APIs support and controllers do not, remains an option for faster starts if any of our libraries come to support it.
-- Integration tests need a container runtime (Docker or compatible) on developer machines and in CI.
+- Integration tests and the compose stack need a container runtime on developer machines and in CI. Docker Desktop is free for personal use and small businesses; Podman or Rancher Desktop are alternatives if that changes.
+- Every new provider adapter needs a local stand-in (a container, a file-based implementation or a stub) before it can merge, or the Docker Desktop test fails.
+- Because time-based rules are evaluated on read and write, a stored attempt can show an out-of-date state until it is next touched or the scheduled sweep runs. Reports must either run after the sweep or apply the same rules when they read.
+- The Data Protection key repository is one more provider boundary with three cloud adapters to build over time. The app's identity needs write access to its key-ring secrets in each cloud's secret store.
+- Keeping sensitive text out of logs is an ongoing obligation: new logging, tracing or error handling around attempt endpoints must be checked against it.
 - Because timing rules read from `TimeProvider`, the server's clock is the only clock the rules see, and the unit tests can drive every timeout exactly.
 - Developers who know only controller-based ASP.NET face a small learning curve. The feature-folder layout keeps endpoints easy to find.
 - Upgrading .NET is a planned piece of work at each LTS release, not a continuous one.
@@ -56,13 +72,19 @@ The forces on it:
 - **xUnit v3.** A fine choice, with no feature Hold Fire needs that NUnit lacks. The code owner prefers NUnit.
 - **FluentAssertions.** Version 8 moved to a commercial license, which is not acceptable here. NUnit's own assertions are enough.
 - **Moq.** Not chosen because of its SponsorLink history. Hand-written fakes fit 0001's "fakes for the clock, the LLM client and storage".
+- **VSTest.** The older test runner. Microsoft.Testing.Platform is its replacement, runs tests as plain executables and is supported by `dotnet test` in .NET 10.
+- **The plain chiseled image.** Smaller, but it lacks time zone data and ICU, so `America/New_York` lookups would fail.
+- **Data Protection keys in the database or blob storage.** Both are supported by ASP.NET Core, but the code owner wants keys in a secret store, where access is narrower and audited.
+- **In-memory timers for timeouts.** Lost on restart and silent when the host stops the CPU between requests.
 
 ## Dependencies and licensing
 
 | Dependency | Used for | License |
 | --- | --- | --- |
 | .NET 10 runtime and SDK, ASP.NET Core | Runtime, web framework | MIT |
-| Microsoft .NET container base images (chiseled) | Container runtime image | MIT for .NET; base OS packages under their own open-source licenses |
+| Microsoft .NET container base images (chiseled-extra) | Container runtime image | MIT for .NET; base OS packages under their own open-source licenses |
+| OpenTelemetry .NET (hosting extensions, ASP.NET Core instrumentation, OTLP exporter) | Traces and metrics | Apache-2.0 |
+| Microsoft.Testing.Platform | Test runner | MIT |
 | Microsoft.Extensions.TimeProvider.Testing | Fake clock in tests | MIT |
 | Microsoft.AspNetCore.Mvc.Testing | In-process API host for integration tests | MIT |
 | NUnit 4, NUnit3TestAdapter | Test framework and runner | MIT |
