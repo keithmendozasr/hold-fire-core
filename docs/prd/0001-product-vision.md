@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.4 |
-| Date | 2026-12-03 |
+| Version | 0.5 |
+| Date | 2026-12-05 |
 | Author | Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
-| Related ADRs | none yet |
+| Related ADRs | [0001](../adr/0001-database-and-data-model.md), [0002](../adr/0002-backend-language-framework-and-hosting.md) |
 
 This is the product-level PRD for the first iteration of Hold Fire (holdfire.app). Feature-level PRDs will follow it. The section layout follows the repository's `docs/prd/TEMPLATE.md`.
 
@@ -251,7 +251,7 @@ Keith writes every scenario. Each scenario has:
 - The retention period for reasoning text is undecided. Account deletion removes it (requirement 14).
 - Whether attempts are sent to the model provider under terms that exclude them from training should be confirmed for the chosen provider and stated in the privacy policy.
 - The privacy policy and terms of service are tracked in the Launch checklist.
-- Backend stack and hosting are undecided; see Architecture direction.
+- The backend stack and hosting are set in [ADR 0002](../adr/0002-backend-language-framework-and-hosting.md), and the database in [ADR 0001](../adr/0001-database-and-data-model.md).
 
 ## Architecture direction
 
@@ -261,13 +261,13 @@ This section states the product's requirements on the architecture. The decision
 - **Portable from day one.** The system must be able to run on AWS, Google Cloud or Azure without a rewrite. Cloud-specific services are allowed only behind an interface that has a realistic equivalent on the other two.
 - **Multi-cloud and multi-region later.** Running active in more than one cloud or region, with an idle standby environment, is a later goal once there is budget for it. Iteration 1 only needs to avoid choices that would block it.
 - **Media in-house.** Scenario images (and later video) live in Hold Fire's own storage, per Content pipeline.
-- Rust with Axum on AWS Lambda has been discussed only as a possibility. Serverless functions are one of the places where the portability requirement bites, so the ADR should weigh it against that.
+- Rust with Axum on AWS Lambda has been discussed only as a possibility. Serverless functions are one of the places where the portability requirement bites, so the ADR should weigh it against that. [ADR 0002](../adr/0002-backend-language-framework-and-hosting.md) weighed it and chose C# on .NET 10 in containers instead.
 
 **ADRs expected.** An ADR is written when its decision is made, not ahead of the work. This list names the decisions the product already knows it will need, so PRDs can link to them:
 
-1. Portability and provider boundaries: the rule above turned into concrete interfaces, and what "can run on all three clouds" means for deployment (for example containers versus each cloud's functions service).
-2. Backend language, framework and hosting model.
-3. Database and data model, including scenario versioning and attempt storage.
+1. Portability and provider boundaries: the rule above turned into concrete interfaces, and what "can run on all three clouds" means for deployment (for example containers versus each cloud's functions service). The deployment part is settled by [ADR 0002](../adr/0002-backend-language-framework-and-hosting.md) (containers); the interfaces are not yet.
+2. Backend language, framework and hosting model: [ADR 0002](../adr/0002-backend-language-framework-and-hosting.md).
+3. Database and data model, including scenario versioning and attempt storage: [ADR 0001](../adr/0001-database-and-data-model.md).
 4. Identity and sign-in (build versus a hosted provider, and how to keep it swappable).
 5. Grading pipeline: LLM provider boundary, prompt versioning, structured output, validation and retry, and how trainee text is fenced.
 6. Media storage and delivery, built so video can be added later.
@@ -410,3 +410,4 @@ Video and multi-image scenarios, tap-to-shoot timing, trainer and agency feature
 | 0.2 | 2026-11-27 | Clean-up: status set to Accepted, duplicated rules consolidated, metric requirements and launch checklist added. |
 | 0.3 | 2026-11-29 | Reasoning text kept in the cloud provider's default encrypted storage instead of application-level encryption. |
 | 0.4 | 2026-12-03 | ADRs are written when their decisions are made, not before building. |
+| 0.5 | 2026-12-05 | Linked ADR 0001 (database) and ADR 0002 (backend and hosting) where they settle items this PRD left open. |

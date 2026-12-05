@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.2 |
-| Date | 2026-11-29 |
+| Version | 0.3 |
+| Date | 2026-12-05 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
-| Related ADRs | none yet (0001 proposes Media storage and delivery, and Database and data model) |
+| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting); Media storage and delivery is still to come |
 
 This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 1 to 6 and steps 1 to 9 of the [User flow](0001-product-vision.md#user-flow). Detail requirements keep 0001's numbers (4.1 is the first detail of requirement 4); details of user flow steps, which 0001 does not number as requirements, are UF1.1, UF3.1 and so on. Anything 0001 does not state is marked **(proposal)** until the owner accepts it. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 1, built with 0005. The slice runs on throwaway scaffolding: a few scenarios and the first prompt version hand-loaded into storage, and a minimal dev-only sign-in. The dev-only sign-in is removed when 0002's sign-in lands, hand-loading stops when 0003 and the prompt-version screens land, and no beta user is enrolled before 0002 is built. The dev-only sign-in creates real account rows, and attempts refer to a user only by account ID, so removing it when 0002 lands leaves every stored attempt untouched. Until 0003 is built, the library (UF3.1) lists the hand-loaded scenarios, and until 0002 is built, "no decision" explanations (4.2) are stored but have no admin screen.
 
@@ -121,3 +121,4 @@ Video, multi-image and tap-to-shoot scenarios. Screenshot prevention. Native app
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice with throwaway scaffolding (hand-loaded scenarios, dev-only sign-in); this PRD is now step 1. |
+| 0.3 | 2026-12-05 | Linked ADR 0001 (database) and ADR 0002 (backend and hosting). |
