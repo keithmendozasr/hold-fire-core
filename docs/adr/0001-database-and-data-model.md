@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** Keith Mendoza (product owner and code owner)
-- **Related PRDs:** PRD-0001, PRD-0002 (also listed by PRD-0003, PRD-0004, PRD-0006 and PRD-0007)
+- **Related PRDs:** PRD-0001, PRD-0002, PRD-0004 (also listed by PRD-0003, PRD-0006 and PRD-0007)
 
 > Accepted for the database engine, version, connection, timestamps, logging, data access and migrations. The data model questions at the end of Context are still open and will be decided in a later revision of this ADR.
 
@@ -22,8 +22,8 @@ Portability across clouds also rules out running a different database engine on 
 
 Requirements from [PRD 0001](../prd/0001-product-vision.md#accounts-and-data):
 
-- Each attempt stores user, scenario and scenario version, decision, reasoning text, score, feedback, covered and missed points, model ID, prompt version, token usage, timestamps and grading status.
-- Reasoning text is sensitive: kept in the cloud provider's default encrypted storage (no application-level encryption), with restricted internal access.
+- Each attempt stores user, scenario and scenario version, the scheduling it belongs to, whether it is a scheduled attempt or a replay, decision (Shoot, No Shoot, or "no decision" with its reason and any Other text), reasoning text (none for a "no decision"), display time used, score (null for a "no decision"), feedback or reflection questions, covered and missed points, model ID, prompt version, token usage, timestamps, grading status and run state (submitted, "no decision" submitted or abandoned).
+- Reasoning text and "no decision" Other text are sensitive: kept in the cloud provider's default encrypted storage (no application-level encryption), with restricted internal access.
 - The retention period for reasoning text is undecided; account deletion removes it.
 
 Requirements from [PRD 0002](../prd/0002-accounts-and-admin-access.md):
