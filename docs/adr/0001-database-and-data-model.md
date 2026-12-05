@@ -5,7 +5,7 @@
 - **Deciders:** Keith Mendoza (product owner and code owner)
 - **Related PRDs:** PRD-0001, PRD-0002 (also listed by PRD-0003, PRD-0004, PRD-0006 and PRD-0007)
 
-> Draft. The database engine, version and the portability approach are worked out below. Data access and migrations are proposals awaiting the code owner's review. The data model questions at the end of Context are still open.
+> Accepted for the database engine, version, connection, timestamps, logging, data access and migrations. The data model questions at the end of Context are still open and will be decided in a later revision of this ADR.
 
 ## Context
 
@@ -81,7 +81,7 @@ Questions this ADR must still answer:
 - **A different engine per cloud behind an ORM (for example SQL Server on Azure).** Rejected: no data sync between engines, behavior differs per engine, and every migration would need testing on each one. See Context.
 - **Amazon Aurora PostgreSQL or Google AlloyDB.** PostgreSQL-compatible, but with proprietary features and no equivalent on the other clouds.
 - **PostgreSQL 19.** Too new: still at 19.0 and only in preview on the managed services. See Decision.
-- **Dapper with plain SQL migrations.** A lighter option than EF Core, with migrations not tied to any one framework. Not chosen in this proposal because EF Core migrations are the workflow the code owner wants; open to review.
+- **Dapper with plain SQL migrations.** A lighter option than EF Core, with migrations not tied to any one framework. Not chosen because EF Core migrations are the workflow the code owner wants.
 - **Running migrations at app startup.** Simplest, but risky with several instances or a cold start. See Decision.
 - **Rust ORMs (SeaORM, SQLx, Diesel).** Considered while the backend language was open; no longer relevant since ADR 0002 chose C#.
 
@@ -94,4 +94,4 @@ Questions this ADR must still answer:
 | Npgsql, Npgsql.EntityFrameworkCore.PostgreSQL | .NET driver and EF Core provider | PostgreSQL License |
 | Entity Framework Core 10 (including migration tooling) | Data access and migrations | MIT |
 
-None is copyleft. Exact versions are pinned when the projects are created, at the latest stable release, following the hang-back rule in CLAUDE.md. The data access and migration rows depend on the proposals above being accepted.
+None is copyleft. Exact versions are pinned when the projects are created, at the latest stable release, following the hang-back rule in CLAUDE.md.
