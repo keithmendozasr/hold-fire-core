@@ -31,7 +31,7 @@ The forces on it:
 - The container exposes liveness and readiness health endpoints.
 - Any cloud-specific service (storage, identity, email, secret store, the LLM provider) is reached only through an interface owned by Hold Fire, as the provider ADRs decide.
 
-**Runs on Docker Desktop.** The whole service (the API, PostgreSQL, media storage, and stubs for the LLM and email) must run with `docker compose up` on a developer machine, with no cloud account. This is the working test of loose coupling: anything that only runs inside one cloud fails it. CI checks it by building the image and starting the compose stack.
+**Runs on Docker Desktop.** The whole service (the API, PostgreSQL with its migration step from [ADR 0001](0001-database-and-data-model.md), media storage, and stubs for the LLM and email) must run with `docker compose up` on a developer machine, with no cloud account. This is the working test of loose coupling: anything that only runs inside one cloud fails it. CI checks it by building the image and starting the compose stack.
 
 **No reliance on background CPU.** Hosts that scale to zero may throttle or stop the CPU between requests. Time-based rules (the 5-minute inactivity abandon, the call window closing) are therefore worked out from stored timestamps whenever an attempt is read or written, never from an in-memory timer. Work that has to happen without a request, such as a sweep that brings stored attempt states up to date for reports, runs as a separate scheduled job, which every host and Docker Compose can run.
 
