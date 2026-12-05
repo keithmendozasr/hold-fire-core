@@ -14,6 +14,7 @@ Product requirements (PRDs) and architecture decisions (ADRs) live in `docs/`. T
 - Use the latest stable versions of libraries and tools, but hang back on fresh X.Y.0 releases of libraries with a history of quick follow-up patches, and say so when you do.
 - At the start of a work session, list dependencies (including GitHub Actions versions) that have upgrades available. Do not apply them; just raise them.
 - A doc in `docs/` keeps its version while its PR is open. Bump the version and add a change-log row only when a revision merges to main.
+- An accepted ADR is not revised. A new or changed decision goes in a new ADR that names the one it supersedes, and the old ADR's status becomes "Superseded by ADR-NNNN".
 
 ## Testing
 
