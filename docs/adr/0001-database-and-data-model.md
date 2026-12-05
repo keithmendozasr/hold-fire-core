@@ -5,7 +5,7 @@
 - **Deciders:** Keith Mendoza (product owner and code owner)
 - **Related PRDs:** PRD-0001, PRD-0002, PRD-0004 (also listed by PRD-0003, PRD-0006 and PRD-0007)
 
-> Accepted for the database engine, version, connection, timestamps, logging, data access and migrations. The data model questions at the end of Context are still open and will be decided in a later revision of this ADR.
+> Accepted for the database engine, version, connection, timestamps, logging, data access and migrations. How scenario versions and attempts are modeled is settled in code (the EF Core model and its migrations), not in an ADR. The other questions at the end of Context are still open and will be decided in new ADRs, since an accepted ADR is not revised.
 
 ## Context
 
@@ -44,9 +44,9 @@ Requirements from [PRD 0004](../prd/0004-scenario-run.md):
 
 PRDs 0003, 0006 and 0007 also list this ADR; their inputs are still to be added here.
 
-Questions this ADR must still answer:
+Questions left open by this ADR:
 
-- How scenario versions and attempts are modeled.
+- How scenario versions and attempts are modeled (settled in code; see the status note).
 - How the audit log is made append-only.
 - How deletion is carried out completely, including backups.
 - Whether deleted users' attempts stay in report aggregates as anonymous counts (open in PRD 0002).
