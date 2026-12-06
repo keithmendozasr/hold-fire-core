@@ -2,10 +2,10 @@ using HoldFire.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
-namespace HoldFire.IntegrationTests.Infrastructure;
+namespace HoldFire.IntegrationTests;
 
 /// <summary>
-/// Starts one real PostgreSQL 18 container for the whole test run (ADR 0001) and applies the migrations once,
+/// Lives in the root namespace so NUnit runs it once for every test in the assembly. Starts one real PostgreSQL 18 container for the whole test run (ADR 0001) and applies the migrations once,
 /// the same way the migration step does before the API takes traffic.
 /// </summary>
 [SetUpFixture]
