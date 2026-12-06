@@ -1,0 +1,51 @@
+-- Development-only sample scenarios for the run and grading slice (PRD 0004).
+-- Throwaway: replaced by scenario authoring (PRD 0003) and never carried into the beta.
+-- Idempotent, so the compose seed step can run on every start.
+-- Images: image_key values point at files the media store serves; until then the image step has nothing to show.
+
+BEGIN;
+
+INSERT INTO scenarios (id, published) VALUES
+    ('0b7c1d6e-0000-4000-8000-000000000001', true),
+    ('0b7c1d6e-0000-4000-8000-000000000002', true),
+    ('0b7c1d6e-0000-4000-8000-000000000003', true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO scenario_versions (id, scenario_id, number, context_text, image_key, display_time_ms, created_at) VALUES
+    (
+        '0b7c1d6e-0000-4000-8000-000000000101',
+        '0b7c1d6e-0000-4000-8000-000000000001',
+        1,
+        '[Dev sample] It is late evening and you are walking back to your car in a half-empty parking garage. Footsteps behind you stop when you stop. As you turn, a person steps out from between two parked vans about five meters away.',
+        '6f0c2a58-dev-sample-1',
+        3000,
+        '2026-11-20T00:00:00Z'
+    ),
+    (
+        '0b7c1d6e-0000-4000-8000-000000000102',
+        '0b7c1d6e-0000-4000-8000-000000000002',
+        1,
+        '[Dev sample] You hear shouting from the kitchen of a house you have been called to. The front door is open. As you step into the hallway, someone comes around the corner toward you, moving fast, one arm raised.',
+        '9a41d7e3-dev-sample-2',
+        3000,
+        '2026-11-20T00:00:00Z'
+    ),
+    (
+        '0b7c1d6e-0000-4000-8000-000000000103',
+        '0b7c1d6e-0000-4000-8000-000000000003',
+        1,
+        '[Dev sample] Driving home after dark, you stop at a red light. A person walks quickly toward your driver-side window from the sidewalk, one hand in a jacket pocket, calling out something you cannot make out.',
+        'c25e8b10-dev-sample-3',
+        3000,
+        '2026-11-20T00:00:00Z'
+    )
+ON CONFLICT (id) DO NOTHING;
+
+-- Scenario 2 is current from 2026-11-30; scenario 3 releases on 2026-12-18 (PRD 0004 UF3.3).
+INSERT INTO schedulings (id, scenario_id, release_date) VALUES
+    ('0b7c1d6e-0000-4000-8000-000000000201', '0b7c1d6e-0000-4000-8000-000000000001', '2026-11-23'),
+    ('0b7c1d6e-0000-4000-8000-000000000202', '0b7c1d6e-0000-4000-8000-000000000002', '2026-11-30'),
+    ('0b7c1d6e-0000-4000-8000-000000000203', '0b7c1d6e-0000-4000-8000-000000000003', '2026-12-18')
+ON CONFLICT (id) DO NOTHING;
+
+COMMIT;
