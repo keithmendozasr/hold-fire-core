@@ -47,4 +47,20 @@ public class KeyRingHealthCheckTests
 
         Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Healthy));
     }
+
+    [Test]
+    public async Task ActiveKeyExpiringAtTheEndOfTheWarningWindowIsDegraded()
+    {
+        keyManager.Add(Now.AddDays(-83), Now + KeyRingHealthCheck.WarningWindow);
+
+        Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Degraded));
+    }
+
+    [Test]
+    public async Task ActiveKeyExpiringJustAfterTheWarningWindowIsHealthy()
+    {
+        keyManager.Add(Now.AddDays(-83), Now + KeyRingHealthCheck.WarningWindow + TimeSpan.FromTicks(1));
+
+        Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Healthy));
+    }
 }
