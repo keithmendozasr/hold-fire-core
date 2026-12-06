@@ -30,4 +30,21 @@ public class KeyRingHealthCheckTests
     }
 
     private async Task<HealthStatus> CheckAsync() => (await healthCheck.CheckHealthAsync(new HealthCheckContext())).Status;
+
+    [Test]
+    public async Task ActiveKeyBeyondTheWarningWindowIsHealthy()
+    {
+        keyManager.Add(Now.AddDays(-30), Now.AddDays(60));
+
+        Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Healthy));
+    }
+
+    [Test]
+    public async Task ActiveKeyNearExpiryWithASuccessorIsHealthy()
+    {
+        keyManager.Add(Now.AddDays(-85), Now.AddDays(5));
+        keyManager.Add(Now.AddDays(2), Now.AddDays(92));
+
+        Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Healthy));
+    }
 }
