@@ -2,14 +2,24 @@
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY global.json dotnet-tools.json Directory.Build.props Directory.Packages.props ./
+RUN dotnet tool restore
 COPY src/HoldFire.Api/HoldFire.Api.csproj src/HoldFire.Api/
 RUN dotnet restore src/HoldFire.Api/HoldFire.Api.csproj
 COPY src/ src/
 RUN dotnet publish src/HoldFire.Api/HoldFire.Api.csproj --configuration Release --no-restore --output /app
 
+# EF Core migration bundle, run as its own step before a new version takes traffic (ADR 0001).
+FROM build AS bundle
+RUN dotnet ef migrations bundle --project src/HoldFire.Api --configuration Release --self-contained --target-runtime linux-x64 --output /bundle/efbundle
+
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled-extra AS migrate
+WORKDIR /bundle
+COPY --from=bundle /bundle/efbundle .
+ENTRYPOINT ["./efbundle"]
+
 # chiseled-extra: minimal and non-root, with the time zone data and ICU that America/New_York needs (ADR 0002).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS api
 WORKDIR /app
 COPY --from=build /app .
 EXPOSE 8080

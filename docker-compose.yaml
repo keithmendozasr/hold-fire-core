@@ -16,8 +16,19 @@ services:
       timeout: 5s
       retries: 30
 
+  migrate:
+    build:
+      context: .
+      target: migrate
+    command: ["--connection", "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
-    build: .
+    build:
+      context: .
+      target: api
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__HoldFire: "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"
@@ -26,8 +37,8 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   postgres-data:
