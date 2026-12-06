@@ -18,7 +18,7 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
             .HasOne<Session>()
             .WithMany()
             .HasForeignKey(a => a.SessionId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.SetNull);
 
         attempt
             .HasOne(a => a.Scheduling)

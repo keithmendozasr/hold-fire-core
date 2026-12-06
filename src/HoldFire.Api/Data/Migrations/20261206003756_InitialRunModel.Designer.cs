@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace HoldFire.Api.Data.Migrations
 {
     [DbContext(typeof(HoldFireDbContext))]
-    [Migration("20261206002837_InitialRunModel")]
+    [Migration("20261206003756_InitialRunModel")]
     partial class InitialRunModel
     {
         /// <inheritdoc />
@@ -129,7 +129,7 @@ namespace HoldFire.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("scheduling_id");
 
-                    b.Property<Guid>("SessionId")
+                    b.Property<Guid?>("SessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("session_id");
 
@@ -315,8 +315,7 @@ namespace HoldFire.Api.Data.Migrations
                     b.HasOne("HoldFire.Api.Data.Session", null)
                         .WithMany()
                         .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_attempts_sessions_session_id");
 
                     b.Navigation("ScenarioVersion");

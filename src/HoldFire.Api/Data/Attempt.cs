@@ -13,7 +13,11 @@ public class Attempt
 
     public Guid AccountId { get; set; }
 
-    public Guid SessionId { get; set; }
+    /// <summary>
+    /// The session the attempt runs on; only that session may act on it. Null once the session row is removed, so
+    /// pruning sessions (or removing the dev-only sign-in) never deletes attempt history.
+    /// </summary>
+    public Guid? SessionId { get; set; }
 
     public Guid SchedulingId { get; set; }
 
