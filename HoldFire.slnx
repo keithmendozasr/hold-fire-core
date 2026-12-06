@@ -4,5 +4,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HoldFire.IntegrationTests/HoldFire.IntegrationTests.csproj" />
+    <Project Path="tests/HoldFire.UnitTests/HoldFire.UnitTests.csproj" />
   </Folder>
 </Solution>
