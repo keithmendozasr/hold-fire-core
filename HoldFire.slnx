@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HoldFire.Api/HoldFire.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HoldFire.IntegrationTests/HoldFire.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
