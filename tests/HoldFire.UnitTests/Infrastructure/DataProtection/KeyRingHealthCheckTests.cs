@@ -63,4 +63,25 @@ public class KeyRingHealthCheckTests
 
         Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Healthy));
     }
+
+    [Test]
+    public async Task KeyRingIsDegradedOnceTheOnlyKeyHasExpired()
+    {
+        keyManager.Add(Now.AddDays(-30), Now.AddDays(60));
+
+        clock.Advance(TimeSpan.FromDays(60));
+
+        Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Degraded));
+    }
+
+    [Test]
+    public async Task EmptyKeyRingIsDegraded() => Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Degraded));
+
+    [Test]
+    public async Task RevokedKeyDoesNotCountAsActive()
+    {
+        keyManager.Add(Now.AddDays(-30), Now.AddDays(60), revoked: true);
+
+        Assert.That(await CheckAsync(), Is.EqualTo(HealthStatus.Degraded));
+    }
 }
