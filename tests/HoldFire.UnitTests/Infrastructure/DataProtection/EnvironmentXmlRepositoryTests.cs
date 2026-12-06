@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using HoldFire.Api.Infrastructure.DataProtection;
 
 namespace HoldFire.UnitTests.Infrastructure.DataProtection;
@@ -25,5 +26,28 @@ public class EnvironmentXmlRepositoryTests
         var repository = new EnvironmentXmlRepository(keyRingXml);
 
         Assert.That(repository.GetAllElements(), Is.Empty);
+    }
+
+    [Test]
+    public void MalformedRingFailsWithoutEchoingIt()
+    {
+        const string malformed = "<repository><key id=\"secret-material\">";
+
+        var error = Assert.Throws<InvalidOperationException>(() => new EnvironmentXmlRepository(malformed));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error!.Message, Does.Contain(EnvironmentXmlRepository.ConfigurationKey));
+            Assert.That(error.Message, Does.Not.Contain("secret-material"));
+            Assert.That(error.InnerException, Is.Null);
+        });
+    }
+
+    [Test]
+    public void RefusesToStoreKeys()
+    {
+        var repository = new EnvironmentXmlRepository("<repository />");
+
+        Assert.Throws<InvalidOperationException>(() => repository.StoreElement(new XElement("key"), "new-key"));
     }
 }
