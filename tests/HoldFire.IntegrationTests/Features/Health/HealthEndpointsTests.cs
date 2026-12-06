@@ -1,6 +1,9 @@
 using System.Net;
 using HoldFire.Api.Features.Health;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace HoldFire.IntegrationTests.Features.Health;
 
@@ -12,9 +15,13 @@ public class HealthEndpointsTests
     private HttpClient client = null!;
 
     [OneTimeSetUp]
-    public void StartApi()
+    public void StartApiWithFailingReadinessCheck()
     {
-        factory = new WebApplicationFactory<Program>();
+        factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(host => host.ConfigureTestServices(services => services
+                .AddHealthChecks()
+                .AddCheck("failing-dependency", () => HealthCheckResult.Unhealthy(), [HealthEndpoints.ReadyTag])));
+
         client = factory.CreateClient();
     }
 
@@ -25,17 +32,17 @@ public class HealthEndpointsTests
         factory.Dispose();
     }
 
-    [TestCase(HealthEndpoints.LivePath)]
-    [TestCase(HealthEndpoints.ReadyPath)]
-    public async Task HealthEndpointReportsHealthy(string path)
+    [TestCase(HealthEndpoints.LivePath, HttpStatusCode.OK, "Healthy")]
+    [TestCase(HealthEndpoints.ReadyPath, HttpStatusCode.ServiceUnavailable, "Unhealthy")]
+    public async Task OnlyReadinessRunsReadyTaggedChecks(string path, HttpStatusCode expectedStatus, string expectedBody)
     {
         using var response = await client.GetAsync(path);
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(body, Is.EqualTo("Healthy"));
+            Assert.That(response.StatusCode, Is.EqualTo(expectedStatus));
+            Assert.That(body, Is.EqualTo(expectedBody));
         });
     }
 }
