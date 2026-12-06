@@ -25,6 +25,21 @@ services:
       postgres:
         condition: service_healthy
 
+  # Loads the development-only sample scenarios (tools/seed). Idempotent.
+  seed:
+    image: postgres:18
+    environment:
+      PGHOST: postgres
+      PGUSER: holdfire
+      PGPASSWORD: holdfire-dev
+      PGDATABASE: holdfire
+    command: ["psql", "--set=ON_ERROR_STOP=1", "--file=/seed/seed.sql"]
+    volumes:
+      - ./tools/seed:/seed:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   api:
     build:
       context: .
@@ -37,7 +52,7 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      migrate:
+      seed:
         condition: service_completed_successfully
 
 volumes:
