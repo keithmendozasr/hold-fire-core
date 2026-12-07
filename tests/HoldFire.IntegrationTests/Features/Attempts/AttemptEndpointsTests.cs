@@ -200,4 +200,90 @@ public class AttemptEndpointsTests
             Assert.That(stored.EndedAt, Is.EqualTo(Now));
         }
     }
+
+    [Test]
+    public async Task ACallAfterTheWindowIsRefusedAndTheAttemptAwaitsItsReason()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromMilliseconds(6001));
+
+            using var response = await trainee.PostAsync(
+                $"/attempts/{attemptId}/call",
+                new CallRequest(Decision.Shoot));
+            var problem = await ProblemAsync(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo(nameof(AttemptRefusal.CallWindowClosed)));
+            Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.AwaitingReason));
+        }
+    }
+
+    [Test]
+    public async Task ACallWithoutReasoningIsRefusedWithoutEchoingTheText()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            const string shortReasoning = "Gut feeling only";
+
+            await PostOkAsync(trainee, $"/attempts/{attemptId}/call", new CallRequest(Decision.Shoot));
+
+            using var response = await trainee.PostAsync(
+                $"/attempts/{attemptId}/reasoning",
+                new ReasoningRequest(shortReasoning));
+            var body = await response.Content.ReadAsStringAsync();
+            var stored = await StoredAsync(attemptId);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(body, Does.Contain(nameof(AttemptRefusal.ReasoningTooShort)));
+            Assert.That(body, Does.Not.Contain(shortReasoning));
+            Assert.That(stored.State, Is.EqualTo(AttemptState.Reasoning));
+            Assert.That(stored.Reasoning, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ANoDecisionWithoutItsReasonIsRefused()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromSeconds(7));
+
+            using var response = await trainee.PostAsync($"/attempts/{attemptId}/no-decision", new { });
+            var problem = await ProblemAsync(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem.Extensions["field"]?.ToString(), Is.EqualTo("reason"));
+            Assert.That((await StoredAsync(attemptId)).NoDecisionReason, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ANoDecisionIsStoredWithItsReasonAndOtherText()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromSeconds(7));
+            await PostOkAsync(
+                trainee,
+                $"/attempts/{attemptId}/no-decision",
+                new NoDecisionRequest(NoDecisionReason.Other, "The screen glared."));
+
+            var stored = await StoredAsync(attemptId);
+
+            Assert.That(stored.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+            Assert.That(stored.NoDecisionReason, Is.EqualTo(NoDecisionReason.Other));
+            Assert.That(stored.NoDecisionOtherText, Is.EqualTo("The screen glared."));
+            Assert.That(stored.NoDecisionRecordedBySystem, Is.False);
+            Assert.That(stored.Reasoning, Is.Null);
+        }
+    }
 }
