@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Attempts;
 using HoldFire.Api.Features.DevSignIn;
+using HoldFire.Api.Features.Disclaimer;
 using HoldFire.Api.Features.Health;
 using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.DataProtection;
@@ -13,6 +16,9 @@ builder.AddHoldFireData();
 builder.AddHoldFireSessionAuthentication();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHealthChecks();
+builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddSingleton<IAttemptSubmitted, NoGrading>();
 
 var app = builder.Build();
 
@@ -21,6 +27,8 @@ app.UseAuthorization();
 
 app.MapHealthEndpoints();
 app.MapDevSignInEndpoints(app.Environment);
+app.MapDisclaimerEndpoints();
+app.MapAttemptEndpoints();
 
 app.Run();
 
