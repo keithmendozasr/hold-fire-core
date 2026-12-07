@@ -16,8 +16,34 @@ services:
       timeout: 5s
       retries: 30
 
+  migrate:
+    build:
+      context: .
+      target: migrate
+    command: ["--connection", "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Loads the development-only sample scenarios (tools/seed). Idempotent.
+  seed:
+    image: postgres:18
+    environment:
+      PGHOST: postgres
+      PGUSER: holdfire
+      PGPASSWORD: holdfire-dev
+      PGDATABASE: holdfire
+    command: ["psql", "--set=ON_ERROR_STOP=1", "--file=/seed/seed.sql"]
+    volumes:
+      - ./tools/seed:/seed:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   api:
-    build: .
+    build:
+      context: .
+      target: api
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__HoldFire: "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"
@@ -26,8 +52,8 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      postgres:
-        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
 
 volumes:
   postgres-data:
