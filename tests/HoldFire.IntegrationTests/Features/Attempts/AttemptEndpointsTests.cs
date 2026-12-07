@@ -54,7 +54,7 @@ public class AttemptEndpointsTests
 
         response.EnsureSuccessStatusCode();
 
-        return (await response.Content.ReadFromJsonAsync<StartedAttempt>())!.Id;
+        return (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!.Id;
     }
 
     private static async Task PostOkAsync(
@@ -101,5 +101,44 @@ public class AttemptEndpointsTests
     }
 
     private static async Task<ProblemDetails> ProblemAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>(TraineeClient.Json))!;
+
+    [Test]
+    public async Task StartingBeforeTheDisclaimerIsAcknowledgedIsRefused()
+    {
+        using var trainee = await TraineeClient.SignInAsync(factory);
+        using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+        await using var database = PostgresDatabase.CreateContext();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await ProblemAsync(response)).Extensions["code"]?.ToString(), Is.EqualTo("DisclaimerNotAcknowledged"));
+        Assert.That(await database.Attempts.AnyAsync(a => a.AccountId == trainee.AccountId), Is.False);
+    }
+
+    [Test]
+    public async Task TheAcknowledgmentIsStoredWithTheAccount()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        await using var database = PostgresDatabase.CreateContext();
+
+        var account = await database.Accounts.SingleAsync(a => a.Id == trainee.AccountId);
+
+        Assert.That(account.DisclaimerAcknowledgedAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public async Task StartingStoresTheDisplayTimeAndStartTime()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        var stored = await StoredAsync(started.Id);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(started.ContextText, Does.StartWith("[Test]"));
+        Assert.That(stored.State, Is.EqualTo(AttemptState.Reading));
+        Assert.That(stored.DisplayTimeMs, Is.EqualTo(DisplayTimeMs));
+        Assert.That(stored.StartedAt, Is.EqualTo(Now));
+        Assert.That(stored.SchedulingId, Is.EqualTo(scheduling.Id));
+    }
 }
