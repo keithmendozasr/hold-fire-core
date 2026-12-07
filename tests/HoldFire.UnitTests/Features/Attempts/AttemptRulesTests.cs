@@ -247,4 +247,137 @@ public class AttemptRulesTests
             Is.EqualTo(AttemptRefusal.OutOfOrder));
         Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageShown));
     }
+
+    private Attempt AttemptAt(AttemptState state) =>
+        state switch
+        {
+            AttemptState.Reading => Reading(),
+            AttemptState.ImageIssued => ImageIssued(),
+            AttemptState.Reasoning => Reasoning(),
+            _ => throw new ArgumentOutOfRangeException(nameof(state)),
+        };
+
+    [Test]
+    public void FiveMinutesOfInactivityAbandonsTheAttempt(
+        [Values(AttemptState.Reading, AttemptState.ImageIssued, AttemptState.Reasoning)] AttemptState state)
+    {
+        var attempt = AttemptAt(state);
+        var limit = attempt.LastActivityAt + AttemptRules.InactivityLimit;
+
+        clock.Advance(AttemptRules.InactivityLimit - TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+        Assert.That(attempt.State, Is.EqualTo(state));
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(attempt.EndedAt, Is.EqualTo(limit));
+    }
+
+    [Test]
+    public void FiveMinutesOfInactivityWhileAnImageIsShownAbandonsTheAttempt()
+    {
+        var attempt = ImageIssued();
+
+        attempt.DisplayTimeMs = (int)TimeSpan.FromMinutes(6).TotalMilliseconds;
+        AttemptRules.ImageServed(attempt, Now);
+        clock.Advance(AttemptRules.InactivityLimit - TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+    }
+
+    [Test]
+    public void FiveMinutesOfInactivityAtThePickerRecordsTheDistractionReason()
+    {
+        var attempt = AwaitingReason();
+        var windowClosed = attempt.ImageHiddenAt + AttemptRules.CallTime + AttemptRules.CallTolerance;
+
+        clock.Advance(AttemptRules.InactivityLimit - TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+        Assert.That(attempt.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
+        Assert.That(attempt.NoDecisionRecordedBySystem, Is.True);
+        Assert.That(attempt.EndedAt, Is.EqualTo(windowClosed + AttemptRules.InactivityLimit));
+    }
+
+    [Test]
+    public void AWindowThatClosedAndFiveMinutesThatPassedUnseenRecordTheDistractionReason()
+    {
+        var attempt = ImageHidden();
+        var windowClosed = Now + AttemptRules.CallTime + AttemptRules.CallTolerance;
+
+        clock.Advance(TimeSpan.FromHours(2));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+        Assert.That(attempt.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
+        Assert.That(attempt.NoDecisionRecordedBySystem, Is.True);
+        Assert.That(attempt.EndedAt, Is.EqualTo(windowClosed + AttemptRules.InactivityLimit));
+    }
+
+    [Test]
+    public void AWindowThatClosedUnseenLessThanFiveMinutesAgoAwaitsItsReason()
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(
+            AttemptRules.CallTime +
+            AttemptRules.CallTolerance +
+            AttemptRules.InactivityLimit -
+            TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
+    }
+
+    [Test]
+    public void ActivityAtThePickerRestartsItsInactivityLimit()
+    {
+        var attempt = AwaitingReason();
+
+        clock.Advance(TimeSpan.FromMinutes(4));
+        AttemptRules.Activity(attempt, Now);
+        clock.Advance(AttemptRules.InactivityLimit - TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
+    }
+
+    [Test]
+    public void ActivityRestartsTheInactivityLimit()
+    {
+        var attempt = Reasoning();
+
+        clock.Advance(TimeSpan.FromMinutes(4));
+
+        Assert.That(AttemptRules.Activity(attempt, Now), Is.Null);
+
+        clock.Advance(AttemptRules.InactivityLimit - TimeSpan.FromSeconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Reasoning));
+    }
+
+    [Test]
+    public void ActivityIsRefusedOnceTheAttemptIsAbandoned()
+    {
+        var attempt = Reading();
+
+        clock.Advance(AttemptRules.InactivityLimit);
+
+        Assert.That(AttemptRules.Activity(attempt, Now), Is.EqualTo(AttemptRefusal.AttemptEnded));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+    }
 }
