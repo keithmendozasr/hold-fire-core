@@ -1,3 +1,4 @@
+using HoldFire.Api.Infrastructure.DataProtection;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -25,7 +26,9 @@ public static class ObservabilityExtensions
             .AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(ServiceName))
             .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation(options => options.RecordException = false))
-            .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation());
+            .WithMetrics(metrics => metrics
+                .AddAspNetCoreInstrumentation()
+                .AddMeter(KeyRingHealthCheck.MeterName));
 
         if (!string.IsNullOrWhiteSpace(builder.Configuration[OtlpEndpointKey]))
         {
