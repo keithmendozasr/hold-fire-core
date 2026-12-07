@@ -380,4 +380,56 @@ public class AttemptRulesTests
         Assert.That(AttemptRules.Activity(attempt, Now), Is.EqualTo(AttemptRefusal.AttemptEnded));
         Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
     }
+
+    [Test]
+    public void LeavingBeforeTheCallWindowClosesAbandonsTheAttempt(
+        [Values(AttemptState.Reading, AttemptState.ImageIssued, AttemptState.Reasoning)] AttemptState state)
+    {
+        var attempt = AttemptAt(state);
+
+        clock.Advance(TimeSpan.FromSeconds(3));
+
+        Assert.That(AttemptRules.Leave(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(attempt.EndedAt, Is.EqualTo(Now));
+    }
+
+    [TestCase(0)]
+    [TestCase(5500)]
+    [TestCase(6000)]
+    public void LeavingWhileTheCallWindowIsOpenAbandonsTheAttempt(int msAfterHide)
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(TimeSpan.FromMilliseconds(msAfterHide));
+
+        Assert.That(AttemptRules.Leave(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+    }
+
+    [Test]
+    public void LeavingAfterTheCallWindowClosesRecordsTheDistractionReason()
+    {
+        var attempt = AwaitingReason();
+
+        clock.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.That(AttemptRules.Leave(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+        Assert.That(attempt.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
+        Assert.That(attempt.NoDecisionRecordedBySystem, Is.True);
+        Assert.That(attempt.EndedAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public void LeavingJustAfterTheCallWindowClosesUnseenRecordsTheDistractionReason()
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(TimeSpan.FromMilliseconds(6001));
+
+        Assert.That(AttemptRules.Leave(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+        Assert.That(attempt.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
+    }
 }
