@@ -432,4 +432,115 @@ public class AttemptRulesTests
         Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
         Assert.That(attempt.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
     }
+
+    private static readonly Func<Attempt, DateTimeOffset, AttemptRefusal?>[] Steps =
+    [
+        AttemptRules.Ready,
+        AttemptRules.ImageServed,
+        (attempt, now) => AttemptRules.Call(attempt, Decision.Shoot, now),
+        (attempt, now) => AttemptRules.SubmitReasoning(attempt, ValidReasoning, now),
+        (attempt, now) => AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Pace, null, now),
+        AttemptRules.Activity,
+        AttemptRules.Leave,
+    ];
+
+    private Attempt Ended(AttemptState state)
+    {
+        switch (state)
+        {
+            case AttemptState.Submitted:
+                var submitted = Reasoning();
+
+                AttemptRules.SubmitReasoning(submitted, ValidReasoning, Now);
+
+                return submitted;
+
+            case AttemptState.NoDecisionSubmitted:
+                var noDecision = AwaitingReason();
+
+                AttemptRules.SubmitNoDecision(noDecision, NoDecisionReason.Pace, null, Now);
+
+                return noDecision;
+
+            default:
+                var abandoned = ImageIssued();
+
+                AttemptRules.Leave(abandoned, Now);
+
+                return abandoned;
+        }
+    }
+
+    [Test]
+    public void NothingMoreHappensToAnEndedAttempt(
+        [Values(AttemptState.Submitted, AttemptState.NoDecisionSubmitted, AttemptState.Abandoned)] AttemptState state,
+        [ValueSource(nameof(Steps))] Func<Attempt, DateTimeOffset, AttemptRefusal?> step)
+    {
+        var attempt = Ended(state);
+        var endedAt = attempt.EndedAt;
+        var lastActivityAt = attempt.LastActivityAt;
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.That(step(attempt, Now), Is.EqualTo(AttemptRefusal.AttemptEnded));
+        Assert.That(attempt.State, Is.EqualTo(state));
+        Assert.That(attempt.EndedAt, Is.EqualTo(endedAt));
+        Assert.That(attempt.LastActivityAt, Is.EqualTo(lastActivityAt));
+
+        clock.Advance(TimeSpan.FromHours(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+    }
+
+    [Test]
+    public void SubmittingBeforeReadyIsRefused()
+    {
+        var attempt = Reading();
+
+        Assert.That(AttemptRules.SubmitReasoning(attempt, ValidReasoning, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(
+            AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Pace, null, Now),
+            Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Reading));
+    }
+
+    [Test]
+    public void ACallBeforeTheImageIsServedIsRefused()
+    {
+        var attempt = ImageIssued();
+
+        Assert.That(AttemptRules.Call(attempt, Decision.Shoot, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageIssued));
+    }
+
+    [Test]
+    public void TheImageIsServedOnlyOnce()
+    {
+        var attempt = ImageShown();
+        var hiddenAt = attempt.ImageHiddenAt;
+
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+
+        Assert.That(AttemptRules.ImageServed(attempt, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.ImageHiddenAt, Is.EqualTo(hiddenAt));
+    }
+
+    [Test]
+    public void ASecondCallIsRefused()
+    {
+        var attempt = Reasoning();
+
+        Assert.That(AttemptRules.Call(attempt, Decision.NoShoot, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.Decision, Is.EqualTo(Decision.Shoot));
+    }
+
+    [Test]
+    public void ReasoningWithInvalidTextIsRefusedAndLeftOpen()
+    {
+        var attempt = Reasoning();
+
+        Assert.That(AttemptRules.SubmitReasoning(attempt, "Too short", Now), Is.EqualTo(AttemptRefusal.ReasoningTooShort));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Reasoning));
+        Assert.That(attempt.Reasoning, Is.Null);
+    }
 }
