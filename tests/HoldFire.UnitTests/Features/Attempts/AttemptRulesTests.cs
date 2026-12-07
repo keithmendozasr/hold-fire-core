@@ -76,4 +76,56 @@ public class AttemptRulesTests
 
         return attempt;
     }
+
+    [Test]
+    public void ReadyIssuesTheImage()
+    {
+        var attempt = Reading();
+
+        clock.Advance(TimeSpan.FromSeconds(40));
+
+        Assert.That(AttemptRules.Ready(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageIssued));
+        Assert.That(attempt.ReadyAt, Is.EqualTo(Now));
+        Assert.That(attempt.LastActivityAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public void ServingTheImageShowsItForTheDisplayTime()
+    {
+        var attempt = ImageIssued();
+
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+
+        Assert.That(AttemptRules.ImageServed(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageShown));
+        Assert.That(attempt.ImageShownAt, Is.EqualTo(Now));
+        Assert.That(attempt.ImageHiddenAt, Is.EqualTo(Now.AddMilliseconds(DisplayTimeMs)));
+    }
+
+    [Test]
+    public void ACallAfterTheImageHidesMovesToReasoning()
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(TimeSpan.FromSeconds(2));
+
+        Assert.That(AttemptRules.Call(attempt, Decision.NoShoot, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Reasoning));
+        Assert.That(attempt.Decision, Is.EqualTo(Decision.NoShoot));
+        Assert.That(attempt.CallAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public void SubmittingReasoningEndsTheAttemptAsSubmitted()
+    {
+        var attempt = Reasoning();
+
+        clock.Advance(TimeSpan.FromSeconds(90));
+
+        Assert.That(AttemptRules.SubmitReasoning(attempt, $"  {ValidReasoning}\n", Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Submitted));
+        Assert.That(attempt.Reasoning, Is.EqualTo(ValidReasoning));
+        Assert.That(attempt.EndedAt, Is.EqualTo(Now));
+    }
 }
