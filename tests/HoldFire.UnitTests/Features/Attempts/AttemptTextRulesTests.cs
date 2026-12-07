@@ -27,4 +27,41 @@ public class AttemptTextRulesTests
     [Test]
     public void ReasoningIsCountedInCharactersNotUtf16Units() =>
         Assert.That(AttemptTextRules.CheckReasoning(string.Concat(Enumerable.Repeat("🎯", 2000))), Is.Null);
+
+    [Test]
+    public void NoDecisionNeedsNoText(
+        [Values(
+            NoDecisionReason.SceneReading,
+            NoDecisionReason.CueInterpretation,
+            NoDecisionReason.Hesitation,
+            NoDecisionReason.FearOfError,
+            NoDecisionReason.Pace,
+            NoDecisionReason.Distraction)]
+        NoDecisionReason reason,
+        [Values(null, "", "  ")] string? otherText) =>
+        Assert.That(AttemptTextRules.CheckNoDecision(reason, otherText), Is.Null);
+
+    [Test]
+    public void OtherTextIsRefusedWithAnyOtherReason() =>
+        Assert.That(
+            AttemptTextRules.CheckNoDecision(NoDecisionReason.Pace, "Not why"),
+            Is.EqualTo(AttemptRefusal.OtherTextNotAllowed));
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase(" \t\n ")]
+    public void OtherNeedsTextThatIsNotBlank(string? otherText) =>
+        Assert.That(
+            AttemptTextRules.CheckNoDecision(NoDecisionReason.Other, otherText),
+            Is.EqualTo(AttemptRefusal.OtherTextMissing));
+
+    [TestCase(1, null)]
+    [TestCase(200, null)]
+    [TestCase(201, AttemptRefusal.OtherTextTooLong)]
+    public void OtherTextLengthIsCheckedAtItsLimit(
+        int length,
+        AttemptRefusal? expected) =>
+        Assert.That(
+            AttemptTextRules.CheckNoDecision(NoDecisionReason.Other, new string('a', length)),
+            Is.EqualTo(expected));
 }
