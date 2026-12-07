@@ -286,4 +286,83 @@ public class AttemptEndpointsTests
             Assert.That(stored.Reasoning, Is.Null);
         }
     }
+
+    [Test]
+    public async Task AnAttemptLeftAfterReadyIsStoredAsAbandoned()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        await PostOkAsync(trainee, $"/attempts/{attemptId}/ready");
+
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/left");
+        var stored = await StoredAsync(attemptId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(stored.State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(stored.EndedAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public async Task ATimedOutAttemptIsStoredAsADistractionNoDecisionWithoutAPageReport()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromMinutes(20));
+
+            using var response = await trainee.GetAsync($"/attempts/{attemptId}");
+            var view = (await response.Content.ReadFromJsonAsync<AttemptView>(TraineeClient.Json))!;
+            var stored = await StoredAsync(attemptId);
+
+            Assert.That(view.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+            Assert.That(stored.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+            Assert.That(stored.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
+            Assert.That(stored.NoDecisionRecordedBySystem, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task EndingTheSessionAbandonsItsAttemptAndRefusesTheSessionAfterwards()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        await PostOkAsync(trainee, $"/attempts/{attemptId}/ready");
+        await PostOkAsync(trainee, "/dev/sign-out");
+
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/activity");
+
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task AnotherAccountCannotSeeOrActOnTheAttempt()
+    {
+        using var owner = await AcknowledgedTraineeAsync();
+        using var other = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(owner, scheduling.Id);
+
+        using var read = await other.GetAsync($"/attempts/{attemptId}");
+        using var ready = await other.PostAsync($"/attempts/{attemptId}/ready");
+
+        Assert.That(read.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Reading));
+    }
+
+    [Test]
+    public async Task TheOwnerCannotActOnTheAttemptFromAnotherSession()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        using var otherSession = await TraineeClient.SignInAsync(factory, trainee.AccountId);
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        using var response = await otherSession.PostAsync($"/attempts/{attemptId}/ready");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Reading));
+    }
 }
