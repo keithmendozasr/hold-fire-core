@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using HoldFire.Api.Features.DevSignIn;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -11,6 +13,12 @@ namespace HoldFire.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class TraineeClient : IDisposable
 {
+    /// <summary>The API's JSON: web defaults with enums as strings.</summary>
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     private readonly HttpClient http;
 
     private string cookie = "";
@@ -45,7 +53,7 @@ public sealed class TraineeClient : IDisposable
     public Task<HttpResponseMessage> PostAsync(
         string path,
         object? body = null) =>
-        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = body is null ? null : JsonContent.Create(body) });
+        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = body is null ? null : JsonContent.Create(body, options: Json) });
 
     public void Dispose() => http.Dispose();
 
