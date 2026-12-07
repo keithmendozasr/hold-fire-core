@@ -1,0 +1,105 @@
+using System.Net;
+using System.Net.Http.Json;
+using HoldFire.Api.Data;
+using HoldFire.Api.Features.Attempts;
+using HoldFire.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace HoldFire.IntegrationTests.Features.Attempts;
+
+/// <summary>
+/// PRD 0004 T2: the attempt API applies the attempt rules and stores what they decide. The rules themselves are
+/// checked in the unit tests; these check that each endpoint runs them and saves the result.
+/// </summary>
+[TestFixture]
+public class AttemptEndpointsTests
+{
+    private const int DisplayTimeMs = 2500;
+
+    private const string ValidReasoning = "He raised the object toward me.";
+
+    private HoldFireApiFactory factory = null!;
+
+    private Scheduling scheduling = null!;
+
+    private DateTimeOffset Now => factory.Clock.GetUtcNow();
+
+    [OneTimeSetUp]
+    public async Task StartApi()
+    {
+        factory = new HoldFireApiFactory();
+        scheduling = await TestScenarios.CreateAsync(new DateOnly(2026, 11, 30), DisplayTimeMs);
+    }
+
+    [OneTimeTearDown]
+    public void StopApi() => factory.Dispose();
+
+    private async Task<TraineeClient> AcknowledgedTraineeAsync()
+    {
+        var trainee = await TraineeClient.SignInAsync(factory);
+
+        using var response = await trainee.PostAsync("/me/disclaimer");
+
+        response.EnsureSuccessStatusCode();
+
+        return trainee;
+    }
+
+    private static async Task<Guid> StartAsync(
+        TraineeClient trainee,
+        Guid schedulingId)
+    {
+        using var response = await trainee.PostAsync($"/schedulings/{schedulingId}/attempts");
+
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<StartedAttempt>())!.Id;
+    }
+
+    private static async Task PostOkAsync(
+        TraineeClient trainee,
+        string path,
+        object? body = null)
+    {
+        using var response = await trainee.PostAsync(path, body);
+
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// Stands in for the image endpoint (PR 7): applies the rule it will apply when it serves the image bytes.
+    /// </summary>
+    private async Task ServeImageAsync(Guid attemptId)
+    {
+        await using var database = PostgresDatabase.CreateContext();
+
+        var attempt = await database.Attempts.SingleAsync(a => a.Id == attemptId);
+
+        Assert.That(AttemptRules.ImageServed(attempt, Now), Is.Null);
+        await database.SaveChangesAsync();
+    }
+
+    /// <summary>A trainee whose attempt's image has just hidden.</summary>
+    private async Task<(TraineeClient Trainee, Guid AttemptId)> ImageHiddenAsync()
+    {
+        var trainee = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        await PostOkAsync(trainee, $"/attempts/{attemptId}/ready");
+        await ServeImageAsync(attemptId);
+        factory.Clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs));
+
+        return (trainee, attemptId);
+    }
+
+    private static async Task<Attempt> StoredAsync(Guid attemptId)
+    {
+        await using var database = PostgresDatabase.CreateContext();
+
+        return await database.Attempts.SingleAsync(a => a.Id == attemptId);
+    }
+
+    private static async Task<ProblemDetails> ProblemAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+}
