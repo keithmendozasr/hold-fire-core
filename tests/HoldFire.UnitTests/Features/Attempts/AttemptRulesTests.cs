@@ -128,4 +128,54 @@ public class AttemptRulesTests
         Assert.That(attempt.Reasoning, Is.EqualTo(ValidReasoning));
         Assert.That(attempt.EndedAt, Is.EqualTo(Now));
     }
+
+    [TestCase(5999)]
+    [TestCase(6000)]
+    public void ACallWithinFiveSecondsPlusTheToleranceIsInTime(int msAfterHide)
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(TimeSpan.FromMilliseconds(msAfterHide));
+
+        Assert.That(AttemptRules.Call(attempt, Decision.Shoot, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Reasoning));
+    }
+
+    [Test]
+    public void ACallAfterTheWindowClosesIsRefusedAndTheAttemptAwaitsItsReason()
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(TimeSpan.FromMilliseconds(6001));
+
+        Assert.That(AttemptRules.Call(attempt, Decision.Shoot, Now), Is.EqualTo(AttemptRefusal.CallWindowClosed));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
+        Assert.That(attempt.Decision, Is.Null);
+    }
+
+    [Test]
+    public void ACallWhileTheImageIsShownIsRefused()
+    {
+        var attempt = ImageShown();
+
+        clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs - 1));
+
+        Assert.That(AttemptRules.Call(attempt, Decision.Shoot, Now), Is.EqualTo(AttemptRefusal.ImageNotHidden));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageShown));
+    }
+
+    [Test]
+    public void TheCallWindowClosesWithoutAnyRequest()
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(TimeSpan.FromMilliseconds(6000));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
+    }
 }
