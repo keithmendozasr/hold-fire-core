@@ -178,4 +178,73 @@ public class AttemptRulesTests
         Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
         Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
     }
+
+    [Test]
+    public void PickingAReasonSubmitsANoDecision()
+    {
+        var attempt = AwaitingReason();
+
+        clock.Advance(TimeSpan.FromSeconds(8));
+
+        Assert.That(AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Hesitation, null, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+        Assert.That(attempt.NoDecisionReason, Is.EqualTo(NoDecisionReason.Hesitation));
+        Assert.That(attempt.NoDecisionRecordedBySystem, Is.False);
+        Assert.That(attempt.Reasoning, Is.Null);
+        Assert.That(attempt.EndedAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public void OtherIsSubmittedWithItsTrimmedText()
+    {
+        var attempt = AwaitingReason();
+
+        Assert.That(AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Other, " Glare on the screen ", Now), Is.Null);
+        Assert.That(attempt.NoDecisionOtherText, Is.EqualTo("Glare on the screen"));
+    }
+
+    [Test]
+    public void ANoDecisionWithInvalidTextIsRefusedAndLeftAtThePicker()
+    {
+        var attempt = AwaitingReason();
+
+        Assert.That(
+            AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Other, " ", Now),
+            Is.EqualTo(AttemptRefusal.OtherTextMissing));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
+        Assert.That(attempt.NoDecisionReason, Is.Null);
+    }
+
+    [Test]
+    public void ReasoningIsNotTakenForANoDecision()
+    {
+        var attempt = AwaitingReason();
+
+        Assert.That(AttemptRules.SubmitReasoning(attempt, ValidReasoning, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
+    }
+
+    [Test]
+    public void ANoDecisionIsTakenOnceTheTraineesFiveSecondsRunOutEvenWhileTheToleranceRuns()
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(AttemptRules.CallTime);
+
+        Assert.That(AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Pace, null, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+    }
+
+    [Test]
+    public void ANoDecisionBeforeTheTraineesFiveSecondsRunOutIsRefused()
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(AttemptRules.CallTime - TimeSpan.FromMilliseconds(1));
+
+        Assert.That(
+            AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Pace, null, Now),
+            Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageShown));
+    }
 }
