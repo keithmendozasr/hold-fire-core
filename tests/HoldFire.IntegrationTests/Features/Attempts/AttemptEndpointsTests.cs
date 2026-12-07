@@ -141,4 +141,63 @@ public class AttemptEndpointsTests
         Assert.That(stored.StartedAt, Is.EqualTo(Now));
         Assert.That(stored.SchedulingId, Is.EqualTo(scheduling.Id));
     }
+
+    [Test]
+    public async Task SubmittingBeforeReadyIsRefused()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        using var response = await trainee.PostAsync(
+            $"/attempts/{attemptId}/reasoning",
+            new ReasoningRequest(ValidReasoning));
+        var problem = await ProblemAsync(response);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo(nameof(AttemptRefusal.OutOfOrder)));
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Reading));
+    }
+
+    [Test]
+    public async Task ReadyReturnsTheDisplayTimeAndStoresWhenItWasTapped()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        factory.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/ready");
+        var ready = (await response.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!;
+        var stored = await StoredAsync(attemptId);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(ready.DisplayTimeMs, Is.EqualTo(DisplayTimeMs));
+        Assert.That(stored.State, Is.EqualTo(AttemptState.ImageIssued));
+        Assert.That(stored.ReadyAt, Is.EqualTo(Now));
+    }
+
+    [Test]
+    public async Task ACallAndItsReasoningAreStoredWithTheirTimes()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromSeconds(3));
+
+            var callAt = Now;
+
+            await PostOkAsync(trainee, $"/attempts/{attemptId}/call", new CallRequest(Decision.NoShoot));
+            factory.Clock.Advance(TimeSpan.FromMinutes(2));
+            await PostOkAsync(trainee, $"/attempts/{attemptId}/reasoning", new ReasoningRequest(ValidReasoning));
+
+            var stored = await StoredAsync(attemptId);
+
+            Assert.That(stored.State, Is.EqualTo(AttemptState.Submitted));
+            Assert.That(stored.Decision, Is.EqualTo(Decision.NoShoot));
+            Assert.That(stored.CallAt, Is.EqualTo(callAt));
+            Assert.That(stored.Reasoning, Is.EqualTo(ValidReasoning));
+            Assert.That(stored.EndedAt, Is.EqualTo(Now));
+        }
+    }
 }
