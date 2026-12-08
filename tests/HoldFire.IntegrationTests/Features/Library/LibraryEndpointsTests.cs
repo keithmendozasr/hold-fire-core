@@ -64,4 +64,35 @@ public class LibraryEndpointsTests
         TraineeLibrary library,
         Scheduling scheduling) =>
         library.Scenarios.SingleOrDefault(scenario => scenario.ScenarioId == scheduling.ScenarioId);
+
+    [Test]
+    public async Task OnlyLiveScenariosAreListed()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+
+        var library = await LibraryAsync(trainee);
+
+        Assert.That(Listed(library, older), Is.Not.Null);
+        Assert.That(Listed(library, current)?.Title, Is.EqualTo("[Test] 2031-06-10"));
+        Assert.That(Listed(library, upcoming), Is.Null);
+        Assert.That(Listed(library, unpublished), Is.Null);
+        Assert.That(library.CurrentCycle?.SchedulingId, Is.EqualTo(current.Id));
+    }
+
+    [Test]
+    public async Task DoneMarksAreTheTraineesOwn()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        using var other = await AcknowledgedTraineeAsync();
+
+        await TestScenarios.AddAttemptAsync(trainee.AccountId, older, AttemptState.NoDecisionSubmitted);
+        await TestScenarios.AddAttemptAsync(trainee.AccountId, current, AttemptState.Abandoned);
+
+        var mine = await LibraryAsync(trainee);
+        var theirs = await LibraryAsync(other);
+
+        Assert.That(Listed(mine, older)?.Done, Is.True);
+        Assert.That(Listed(mine, current)?.Done, Is.False);
+        Assert.That(Listed(theirs, older)?.Done, Is.False);
+    }
 }
