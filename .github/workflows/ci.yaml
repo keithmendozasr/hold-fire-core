@@ -39,6 +39,9 @@ jobs:
       - name: Check readiness
         run: curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
 
+      - name: Run the attempt sweep once
+        run: docker compose run --rm sweep
+
       - name: Show API logs
         if: always()
         run: docker compose logs api
