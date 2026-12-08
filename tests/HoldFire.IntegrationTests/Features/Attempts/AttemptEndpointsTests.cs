@@ -67,28 +67,16 @@ public class AttemptEndpointsTests
         response.EnsureSuccessStatusCode();
     }
 
-    /// <summary>
-    /// Stands in for the image endpoint and the client's rendered report (PR 7): the display time only starts once the
-    /// image counts as shown.
-    /// </summary>
-    private async Task ServeImageAsync(Guid attemptId)
-    {
-        await using var database = PostgresDatabase.CreateContext();
-
-        var attempt = await database.Attempts.SingleAsync(a => a.Id == attemptId);
-
-        Assert.That(AttemptRules.ImageServed(attempt, Now), Is.Null);
-        Assert.That(AttemptRules.ImageRendered(attempt, Now), Is.Null);
-        await database.SaveChangesAsync();
-    }
-
     private async Task<(TraineeClient Trainee, Guid AttemptId)> ImageHiddenAsync()
     {
         var trainee = await AcknowledgedTraineeAsync();
         var attemptId = await StartAsync(trainee, scheduling.Id);
 
-        await PostOkAsync(trainee, $"/attempts/{attemptId}/ready");
-        await ServeImageAsync(attemptId);
+        using var ready = await trainee.PostAsync($"/attempts/{attemptId}/ready");
+        var imageUrl = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!.ImageUrl;
+        using var image = await trainee.GetAsync(imageUrl);
+
+        image.EnsureSuccessStatusCode();
         factory.Clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs));
 
         return (trainee, attemptId);
