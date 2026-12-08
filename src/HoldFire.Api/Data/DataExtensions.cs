@@ -15,9 +15,7 @@ public static class DataExtensions
     {
         var connectionString = builder.Configuration.GetConnectionString(ConnectionStringName);
 
-        builder.Services.AddDbContext<HoldFireDbContext>(options => options
-            .UseNpgsql(connectionString)
-            .UseSnakeCaseNamingConvention());
+        builder.Services.AddDbContext<HoldFireDbContext>(options => options.UseHoldFireDatabase(connectionString));
 
         builder.Services
             .AddHealthChecks()
@@ -25,4 +23,12 @@ public static class DataExtensions
 
         return builder;
     }
+
+    /// <summary>The database settings every process shares: PostgreSQL with snake_case names.</summary>
+    public static DbContextOptionsBuilder UseHoldFireDatabase(
+        this DbContextOptionsBuilder options,
+        string? connectionString) =>
+        options
+            .UseNpgsql(connectionString)
+            .UseSnakeCaseNamingConvention();
 }
