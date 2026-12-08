@@ -171,6 +171,32 @@ namespace HoldFire.Api.Data.Migrations
                     b.ToTable("attempts", (string)null);
                 });
 
+            modelBuilder.Entity("HoldFire.Api.Data.ImageGrant", b =>
+                {
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("AttemptId")
+                        .HasName("pk_image_grants");
+
+                    b.ToTable("image_grants", (string)null);
+                });
+
             modelBuilder.Entity("HoldFire.Api.Data.Scenario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -328,6 +354,16 @@ namespace HoldFire.Api.Data.Migrations
                     b.Navigation("ScenarioVersion");
 
                     b.Navigation("Scheduling");
+                });
+
+            modelBuilder.Entity("HoldFire.Api.Data.ImageGrant", b =>
+                {
+                    b.HasOne("HoldFire.Api.Data.Attempt", null)
+                        .WithOne()
+                        .HasForeignKey("HoldFire.Api.Data.ImageGrant", "AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_image_grants_attempts_attempt_id");
                 });
 
             modelBuilder.Entity("HoldFire.Api.Data.ScenarioVersion", b =>
