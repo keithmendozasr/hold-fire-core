@@ -139,9 +139,8 @@ public static class AttemptRules
     }
 
     /// <summary>
-    /// Submits a "no decision" with the reason the trainee picked (4.2, 4.4). Accepted at the reason picker, and
-    /// also once <see cref="CallTime"/> has passed while the server's window is still open: the trainee's own timer
-    /// has run out and the picker is on their screen, though the server's tolerance has not.
+    /// Submits a "no decision" with the reason the trainee picked (4.2, 4.4). Accepted whenever the picker is shown
+    /// (<see cref="PickerShown"/>), including the tolerance period after <see cref="CallTime"/>.
     /// </summary>
     public static AttemptRefusal? SubmitNoDecision(
         Attempt attempt,
@@ -151,10 +150,7 @@ public static class AttemptRules
     {
         Evaluate(attempt, now);
 
-        var pickerShown = attempt.State == AttemptState.AwaitingReason ||
-            (attempt.State == AttemptState.ImageShown && now >= attempt.ImageHiddenAt + CallTime);
-
-        if (!pickerShown)
+        if (!PickerShown(attempt, now))
         {
             return RefuseOutOfState(attempt);
         }
@@ -190,8 +186,8 @@ public static class AttemptRules
 
     /// <summary>
     /// The trainee has left: the page became hidden, was closed or navigated away from, or the session ended (6.1).
-    /// The attempt is abandoned, except that leaving after the call window closed with no call records a
-    /// "no decision" with the distraction reason (4.2).
+    /// The attempt is abandoned, except that leaving once the reason picker is shown (see <see cref="PickerShown"/>)
+    /// records a "no decision" with the distraction reason (4.2).
     /// </summary>
     public static AttemptRefusal? Leave(
         Attempt attempt,
@@ -204,7 +200,7 @@ public static class AttemptRules
             return AttemptRefusal.AttemptEnded;
         }
 
-        if (attempt.State == AttemptState.AwaitingReason)
+        if (PickerShown(attempt, now))
         {
             RecordDistraction(attempt, now);
         }
@@ -215,6 +211,17 @@ public static class AttemptRules
 
         return null;
     }
+
+    /// <summary>
+    /// Whether the trainee is at the reason picker: the server's call window has closed, or the trainee's own
+    /// <see cref="CallTime"/> has run out while the server's tolerance is still running. Call after
+    /// <see cref="Evaluate"/>.
+    /// </summary>
+    private static bool PickerShown(
+        Attempt attempt,
+        DateTimeOffset now) =>
+        attempt.State == AttemptState.AwaitingReason ||
+        (attempt.State == AttemptState.ImageShown && now >= attempt.ImageHiddenAt + CallTime);
 
     private static AttemptRefusal? Step(
         Attempt attempt,

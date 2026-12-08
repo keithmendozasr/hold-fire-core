@@ -395,9 +395,8 @@ public class AttemptRulesTests
     }
 
     [TestCase(0)]
-    [TestCase(5500)]
-    [TestCase(6000)]
-    public void LeavingWhileTheCallWindowIsOpenAbandonsTheAttempt(int msAfterHide)
+    [TestCase(4999)]
+    public void LeavingBeforeThePickerIsShownAbandonsTheAttempt(int msAfterHide)
     {
         var attempt = ImageHidden();
 
@@ -405,6 +404,22 @@ public class AttemptRulesTests
 
         Assert.That(AttemptRules.Leave(attempt, Now), Is.Null);
         Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+    }
+
+    [TestCase(5000)]
+    [TestCase(5500)]
+    [TestCase(6000)]
+    public void LeavingWhileThePickerIsShownDuringTheToleranceRecordsTheDistractionReason(int msAfterHide)
+    {
+        var attempt = ImageHidden();
+
+        clock.Advance(TimeSpan.FromMilliseconds(msAfterHide));
+
+        Assert.That(AttemptRules.Leave(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+        Assert.That(attempt.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
+        Assert.That(attempt.NoDecisionRecordedBySystem, Is.True);
+        Assert.That(attempt.EndedAt, Is.EqualTo(Now));
     }
 
     [Test]
@@ -542,5 +557,68 @@ public class AttemptRulesTests
         Assert.That(AttemptRules.SubmitReasoning(attempt, "Too short", Now), Is.EqualTo(AttemptRefusal.ReasoningTooShort));
         Assert.That(attempt.State, Is.EqualTo(AttemptState.Reasoning));
         Assert.That(attempt.Reasoning, Is.Null);
+    }
+
+    [Test]
+    public void ACallWhileAlreadyAtThePickerIsRefusedAsClosed()
+    {
+        var attempt = AwaitingReason();
+
+        Assert.That(AttemptRules.Call(attempt, Decision.Shoot, Now), Is.EqualTo(AttemptRefusal.CallWindowClosed));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
+        Assert.That(attempt.Decision, Is.Null);
+    }
+
+    [Test]
+    public void ActivityAtThePickerMovesTheDistractionDeadlineToFiveMinutesAfterIt()
+    {
+        var attempt = AwaitingReason();
+
+        clock.Advance(TimeSpan.FromMinutes(4));
+        AttemptRules.Activity(attempt, Now);
+
+        var limit = Now + AttemptRules.InactivityLimit;
+
+        clock.Advance(AttemptRules.InactivityLimit - TimeSpan.FromMilliseconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+        Assert.That(attempt.EndedAt, Is.EqualTo(limit));
+    }
+
+    [Test]
+    public void InactivityEndingExactlyWhenTheCallWindowClosesAbandonsTheAttempt()
+    {
+        var attempt = ImageIssued();
+
+        attempt.DisplayTimeMs = (int)(AttemptRules.InactivityLimit - AttemptRules.CallTime - AttemptRules.CallTolerance)
+            .TotalMilliseconds;
+        AttemptRules.ImageServed(attempt, Now);
+
+        var limit = attempt.LastActivityAt + AttemptRules.InactivityLimit;
+
+        clock.Advance(AttemptRules.InactivityLimit);
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(attempt.EndedAt, Is.EqualTo(limit));
+    }
+
+    [Test]
+    public void InactivityEndingJustAfterTheCallWindowClosedAwaitsTheReason()
+    {
+        var attempt = ImageIssued();
+
+        attempt.DisplayTimeMs = (int)(AttemptRules.InactivityLimit - AttemptRules.CallTime - AttemptRules.CallTolerance)
+            .TotalMilliseconds - 1;
+        AttemptRules.ImageServed(attempt, Now);
+        clock.Advance(AttemptRules.InactivityLimit);
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.AwaitingReason));
     }
 }
