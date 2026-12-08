@@ -141,4 +141,53 @@ public class LibraryRulesTests
         Assert.That(notYet.Scenarios[0].Schedulings.Single(s => s.SchedulingId == First.SchedulingId).Done, Is.True);
         Assert.That(done.Scenarios[0].Done, Is.True);
     }
+
+    [Test]
+    public void OnlyTheCurrentCycleCanBeStartedUntilItIsDone()
+    {
+        var library = Build(new DateOnly(2026, 12, 20), [First, Second]);
+
+        Assert.That(library.ReplaysOpen, Is.False);
+        Assert.That(library.KindToStart(Second.SchedulingId), Is.EqualTo(AttemptKind.Scheduled));
+        Assert.That(library.KindToStart(First.SchedulingId), Is.Null);
+    }
+
+    [Test]
+    public void OnceTheCurrentCycleIsDoneEveryReleasedSchedulingCanBeReplayed()
+    {
+        var library = Build(new DateOnly(2026, 12, 20), [First, Second], Second);
+
+        Assert.That(library.ReplaysOpen, Is.True);
+        Assert.That(library.KindToStart(Second.SchedulingId), Is.EqualTo(AttemptKind.Replay));
+        Assert.That(library.KindToStart(First.SchedulingId), Is.EqualTo(AttemptKind.Replay));
+    }
+
+    [Test]
+    public void DoingAnEarlierSchedulingDoesNotOpenReplays()
+    {
+        var library = Build(new DateOnly(2026, 12, 20), [First, Second], First);
+
+        Assert.That(library.ReplaysOpen, Is.False);
+        Assert.That(library.KindToStart(First.SchedulingId), Is.Null);
+    }
+
+    [Test]
+    public void ARerunsEarlierSchedulingsCanBeReplayedOnceTheRerunIsDone()
+    {
+        var rerun = Release(Scenario1, 3, new DateOnly(2027, 1, 11));
+
+        var notYet = Build(rerun.ReleaseDate, [First, Second, rerun], First);
+        var done = Build(rerun.ReleaseDate, [First, Second, rerun], First, rerun);
+
+        Assert.That(notYet.KindToStart(rerun.SchedulingId), Is.EqualTo(AttemptKind.Scheduled));
+        Assert.That(done.KindToStart(First.SchedulingId), Is.EqualTo(AttemptKind.Replay));
+    }
+
+    [Test]
+    public void AnUnreleasedSchedulingCannotBeStarted()
+    {
+        var library = Build(new DateOnly(2026, 12, 14), [First, Second], First);
+
+        Assert.That(library.KindToStart(Second.SchedulingId), Is.Null);
+    }
 }
