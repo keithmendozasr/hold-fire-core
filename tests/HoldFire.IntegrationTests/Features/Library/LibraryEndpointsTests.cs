@@ -95,4 +95,58 @@ public class LibraryEndpointsTests
         Assert.That(Listed(mine, current)?.Done, Is.False);
         Assert.That(Listed(theirs, older)?.Done, Is.False);
     }
+
+    [Test]
+    public async Task ReplaysAreRefusedUntilTheCurrentCycleIsDone()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+
+        using var response = await trainee.PostAsync($"/schedulings/{older.Id}/attempts");
+        var problem = (await response.Content.ReadFromJsonAsync<ProblemDetails>(TraineeClient.Json))!;
+
+        Assert.That((await LibraryAsync(trainee)).ReplaysOpen, Is.False);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo("CurrentCycleNotDone"));
+    }
+
+    [Test]
+    public async Task OnceTheCurrentCycleIsDoneAStartIsStoredAsAReplay()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+
+        await TestScenarios.AddAttemptAsync(trainee.AccountId, current, AttemptState.Submitted);
+
+        using var response = await trainee.PostAsync($"/schedulings/{older.Id}/attempts");
+        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        await using var database = PostgresDatabase.CreateContext();
+
+        Assert.That((await LibraryAsync(trainee)).ReplaysOpen, Is.True);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That((await database.Attempts.SingleAsync(a => a.Id == started.Id)).Kind, Is.EqualTo(AttemptKind.Replay));
+    }
+
+    [Test]
+    public async Task TheCurrentCycleIsStartedAsScheduled()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+
+        using var response = await trainee.PostAsync($"/schedulings/{current.Id}/attempts");
+        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        await using var database = PostgresDatabase.CreateContext();
+
+        Assert.That((await database.Attempts.SingleAsync(a => a.Id == started.Id)).Kind, Is.EqualTo(AttemptKind.Scheduled));
+    }
+
+    [Test]
+    public async Task ASchedulingThatIsNotLiveCannotBeStarted([Values("upcoming", "unpublished")] string which)
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var scheduling = which == "upcoming" ? upcoming : unpublished;
+
+        await TestScenarios.AddAttemptAsync(trainee.AccountId, current, AttemptState.Submitted);
+
+        using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
 }
