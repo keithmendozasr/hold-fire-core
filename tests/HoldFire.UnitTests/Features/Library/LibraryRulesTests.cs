@@ -42,4 +42,67 @@ public class LibraryRulesTests
         string utc,
         string expected) =>
         Assert.That(LibraryRules.Today(DateTimeOffset.Parse(utc)), Is.EqualTo(DateOnly.Parse(expected)));
+
+    [Test]
+    public void NothingIsCurrentOrListedBeforeTheFirstRelease()
+    {
+        var library = Build(new DateOnly(2026, 11, 29), [First, Second]);
+
+        Assert.That(library.CurrentCycle, Is.Null);
+        Assert.That(library.Scenarios, Is.Empty);
+    }
+
+    [TestCase("2026-11-30", 1, TestName = "The first scenario is current on its release date")]
+    [TestCase("2026-12-14", 1, TestName = "The first scenario stays current between release dates")]
+    [TestCase("2026-12-17", 1, TestName = "The first scenario is current the day before the next release")]
+    [TestCase("2026-12-18", 2, TestName = "The second scenario is current from its release date")]
+    [TestCase("2027-01-05", 2, TestName = "The last scenario stays current after its release date")]
+    public void TheCurrentCycleIsTheLatestReleaseOnOrBeforeToday(
+        string today,
+        int expectedScheduling)
+    {
+        var expected = expectedScheduling == 1 ? First : Second;
+
+        var library = Build(DateOnly.Parse(today), [First, Second]);
+
+        Assert.That(library.CurrentCycle?.SchedulingId, Is.EqualTo(expected.SchedulingId));
+    }
+
+    [Test]
+    public void OnlyReleasedSchedulingsAreListed()
+    {
+        var library = Build(new DateOnly(2026, 12, 14), [First, Second]);
+
+        Assert.That(library.Scenarios.Select(scenario => scenario.ScenarioId), Is.EqualTo(new[] { Scenario1 }));
+    }
+
+    [Test]
+    public void ARerunIsCurrentFromItsNewReleaseDate()
+    {
+        var rerun = Release(Scenario1, 3, new DateOnly(2027, 1, 11));
+
+        var before = Build(new DateOnly(2027, 1, 10), [First, Second, rerun]);
+        var after = Build(new DateOnly(2027, 1, 11), [First, Second, rerun]);
+
+        Assert.That(before.CurrentCycle?.SchedulingId, Is.EqualTo(Second.SchedulingId));
+        Assert.That(after.CurrentCycle?.SchedulingId, Is.EqualTo(rerun.SchedulingId));
+        Assert.That(
+            after.Scenarios.Select(scenario => scenario.ScenarioId),
+            Is.EqualTo(new[] { Scenario1, Scenario2 }),
+            "Scenarios are listed newest release first.");
+        Assert.That(
+            after.Scenarios[0].Schedulings.Select(s => s.SchedulingId),
+            Is.EqualTo(new[] { rerun.SchedulingId, First.SchedulingId }));
+    }
+
+    [Test]
+    public void SchedulingsReleasedTheSameDayHaveAStableCurrentCycle()
+    {
+        var sameDay = Release(Scenario2, 2, First.ReleaseDate);
+
+        var library = Build(First.ReleaseDate, [First, sameDay]);
+        var reversed = Build(First.ReleaseDate, [sameDay, First]);
+
+        Assert.That(library.CurrentCycle?.SchedulingId, Is.EqualTo(reversed.CurrentCycle?.SchedulingId));
+    }
 }
