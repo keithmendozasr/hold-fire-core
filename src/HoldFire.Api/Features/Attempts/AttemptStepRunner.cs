@@ -23,6 +23,24 @@ public static class AttemptStepRunner
         ClaimsPrincipal user,
         Guid attemptId,
         Func<Attempt, AttemptRefusal?> step,
+        CancellationToken cancellationToken) =>
+        RunOwnedAsync(
+            database,
+            user,
+            attemptId,
+            (attempt, _) => Task.FromResult(step(attempt)),
+            cancellationToken);
+
+    /// <summary>
+    /// As <see cref="RunOwnedAsync(HoldFireDbContext, ClaimsPrincipal, Guid, Func{Attempt, AttemptRefusal?}, CancellationToken)"/>,
+    /// for a step that reads more of the database. Anything it loads or changes is saved with the attempt, and is
+    /// loaded again if the step runs again.
+    /// </summary>
+    public static Task<AttemptStepResult> RunOwnedAsync(
+        HoldFireDbContext database,
+        ClaimsPrincipal user,
+        Guid attemptId,
+        Func<Attempt, CancellationToken, Task<AttemptRefusal?>> step,
         CancellationToken cancellationToken)
     {
         var accountId = user.GetAccountId();
@@ -35,10 +53,21 @@ public static class AttemptStepRunner
         return RunAsync(database, query, step, cancellationToken);
     }
 
-    public static async Task<AttemptStepResult> RunAsync(
+    public static Task<AttemptStepResult> RunAsync(
         HoldFireDbContext database,
         IQueryable<Attempt> query,
         Func<Attempt, AttemptRefusal?> step,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            query,
+            (attempt, _) => Task.FromResult(step(attempt)),
+            cancellationToken);
+
+    public static async Task<AttemptStepResult> RunAsync(
+        HoldFireDbContext database,
+        IQueryable<Attempt> query,
+        Func<Attempt, CancellationToken, Task<AttemptRefusal?>> step,
         CancellationToken cancellationToken)
     {
         for (var tries = 1; ; tries++)
@@ -50,7 +79,7 @@ public static class AttemptStepRunner
                 return new AttemptStepResult(null, null);
             }
 
-            var refusal = step(attempt);
+            var refusal = await step(attempt, cancellationToken);
 
             try
             {
