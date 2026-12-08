@@ -1,7 +1,7 @@
 -- Development-only sample scenarios for the run and grading slice (PRD 0004).
 -- Throwaway: replaced by scenario authoring (PRD 0003) and never carried into the beta.
 -- Idempotent, so the compose seed step can run on every start.
--- Images: image_key values point at files the media store serves; until then the image step has nothing to show.
+-- Images: each image_key is a placeholder PNG in tools/seed/media (make_placeholder_images.py), mounted into the API.
 
 BEGIN;
 
