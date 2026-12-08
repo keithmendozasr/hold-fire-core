@@ -16,6 +16,13 @@ Product requirements (PRDs) and architecture decisions (ADRs) live in `docs/`. T
 - A doc in `docs/` keeps its version while its PR is open. Bump the version and add a change-log row only when a revision merges to main.
 - An accepted ADR is not revised. A new or changed decision goes in a new ADR that names the one it supersedes, and the old ADR's status becomes "Superseded by ADR-NNNN".
 
+## Code comments
+
+- Comment only what the code and a PRD/ADR reference cannot tell the reader: why it is this way, a non-obvious consequence, or a constraint from outside the code.
+- Don't restate a name, a signature, a value or a branch. A doc comment that only repeats the member's name, or a PRD section number with no reason, goes.
+- A PRD or ADR reference is enough for a rule it already states; don't copy the rule into a comment.
+- Keep comments true when the code changes: update or delete them in the same change.
+
 ## Testing
 
 - Add or update automated tests as part of every change, following the test plan in the PRD that covers the work.
