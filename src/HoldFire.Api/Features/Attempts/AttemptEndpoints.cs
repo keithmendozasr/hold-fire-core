@@ -1,5 +1,6 @@
 using HoldFire.Api.Data;
 using HoldFire.Api.Data.Configurations;
+using HoldFire.Api.Features.Library;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +71,10 @@ public static class AttemptEndpoints
         return endpoints;
     }
 
+    /// <summary>
+    /// A scheduling not in the trainee's library is not found, and one the library does not let them start yet is
+    /// refused. The library, not the client, decides whether the start is scheduled or a replay.
+    /// </summary>
     private static async Task<Results<Created<StartedAttempt>, NotFound, ProblemHttpResult>> StartAsync(
         Guid schedulingId,
         HoldFireDbContext database,
@@ -108,16 +113,27 @@ public static class AttemptEndpoints
             return AlreadyRunning();
         }
 
+        var library = await LibraryLoader.LoadAsync(database, accountId, now, cancellationToken);
+        var listed = library.Scenarios.Any(scenario => scenario.Schedulings.Any(s => s.SchedulingId == schedulingId));
+
+        if (!listed)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (library.KindToStart(schedulingId) is not { } kind)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Replays open once the current scenario is done.",
+                extensions: new Dictionary<string, object?> { ["code"] = "CurrentCycleNotDone" });
+        }
+
         var version = await database.Schedulings
             .Where(scheduling => scheduling.Id == schedulingId)
             .SelectMany(scheduling => scheduling.Scenario.Versions)
             .OrderByDescending(scenarioVersion => scenarioVersion.Number)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (version is null)
-        {
-            return TypedResults.NotFound();
-        }
+            .FirstAsync(cancellationToken);
 
         var attempt = new Attempt
         {
@@ -126,7 +142,7 @@ public static class AttemptEndpoints
             SessionId = httpContext.User.GetSessionId(),
             SchedulingId = schedulingId,
             ScenarioVersionId = version.Id,
-            Kind = AttemptKind.Scheduled,
+            Kind = kind,
             State = AttemptState.Reading,
             DisplayTimeMs = version.DisplayTimeMs,
             StartedAt = now,
