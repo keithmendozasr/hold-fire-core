@@ -4,6 +4,7 @@ using HoldFire.Api.Features.Attempts;
 using HoldFire.Api.Features.DevSignIn;
 using HoldFire.Api.Features.Disclaimer;
 using HoldFire.Api.Features.Health;
+using HoldFire.Api.Features.Library;
 using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.DataProtection;
 using HoldFire.Api.Infrastructure.Observability;
@@ -29,6 +30,7 @@ app.MapHealthEndpoints();
 app.MapDevSignInEndpoints(app.Environment);
 app.MapDisclaimerEndpoints();
 app.MapAttemptEndpoints();
+app.MapLibraryEndpoints();
 
 app.Run();
 
