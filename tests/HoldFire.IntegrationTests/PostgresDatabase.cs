@@ -39,11 +39,10 @@ public sealed class PostgresDatabase
 
     public static HoldFireDbContext CreateContext()
     {
-        var options = new DbContextOptionsBuilder<HoldFireDbContext>()
-            .UseNpgsql(ConnectionString)
-            .UseSnakeCaseNamingConvention()
-            .Options;
+        var options = new DbContextOptionsBuilder<HoldFireDbContext>();
 
-        return new HoldFireDbContext(options);
+        options.UseHoldFireDatabase(ConnectionString);
+
+        return new HoldFireDbContext(options.Options);
     }
 }
