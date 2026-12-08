@@ -76,4 +76,76 @@ public class AttemptSweepTests
 
         return await database.Attempts.SingleAsync(a => a.Id == attemptId);
     }
+
+    [Test]
+    public async Task StaleAttemptsAreAbandonedOrRecordedAsADistraction()
+    {
+        var inactiveFor5Minutes = Now - AttemptRules.InactivityLimit;
+        var reading = await StoreAsync(AttemptState.Reading, inactiveFor5Minutes);
+        var imageIssued = await StoreAsync(AttemptState.ImageIssued, inactiveFor5Minutes);
+        var reasoning = await StoreAsync(AttemptState.Reasoning, inactiveFor5Minutes);
+        var imageShown = await StoreAsync(AttemptState.ImageShown, Now.AddMinutes(-10));
+        var awaitingReason = await StoreAsync(AttemptState.AwaitingReason, Now.AddMinutes(-10));
+
+        await SweepAsync();
+
+        foreach (var abandoned in new[] { reading, imageIssued, reasoning })
+        {
+            var stored = await StoredAsync(abandoned);
+
+            Assert.That(stored.State, Is.EqualTo(AttemptState.Abandoned));
+            Assert.That(stored.EndedAt, Is.EqualTo(Now));
+        }
+
+        foreach (var noDecision in new[] { imageShown, awaitingReason })
+        {
+            var stored = await StoredAsync(noDecision);
+
+            Assert.That(stored.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
+            Assert.That(stored.NoDecisionReason, Is.EqualTo(NoDecisionReason.Distraction));
+            Assert.That(stored.NoDecisionRecordedBySystem, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task RecentAttemptsAreLeftAlone()
+    {
+        var inactiveFor4Minutes59 = Now - AttemptRules.InactivityLimit + TimeSpan.FromSeconds(1);
+        var recent = new Dictionary<Guid, AttemptState>
+        {
+            [await StoreAsync(AttemptState.Reading, inactiveFor4Minutes59)] = AttemptState.Reading,
+            [await StoreAsync(AttemptState.ImageIssued, inactiveFor4Minutes59)] = AttemptState.ImageIssued,
+            [await StoreAsync(AttemptState.Reasoning, inactiveFor4Minutes59)] = AttemptState.Reasoning,
+            [await StoreAsync(AttemptState.ImageShown, Now.AddSeconds(-3))] = AttemptState.ImageShown,
+            [await StoreAsync(AttemptState.AwaitingReason, Now.AddMinutes(-1))] = AttemptState.AwaitingReason,
+        };
+
+        await SweepAsync();
+
+        foreach (var (attemptId, state) in recent)
+        {
+            Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(state));
+        }
+    }
+
+    [Test]
+    public async Task AWindowThatClosedWithNoCallMovesToThePicker()
+    {
+        var attemptId = await StoreAsync(AttemptState.ImageShown, Now.AddSeconds(-7));
+
+        await SweepAsync();
+
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.AwaitingReason));
+    }
+
+    [Test]
+    public async Task ASecondSweepChangesNothing()
+    {
+        await StoreAsync(AttemptState.Reasoning, Now.AddMinutes(-30));
+        await SweepAsync();
+
+        var second = await SweepAsync();
+
+        Assert.That(second, Is.EqualTo(new SweepResult(0, 0)));
+    }
 }
