@@ -26,4 +26,20 @@ public class LibraryRulesTests
         IEnumerable<ScheduledRelease> releases,
         params ScheduledRelease[] done) =>
         LibraryRules.Build(releases, done.Select(release => release.SchedulingId).ToHashSet(), today);
+
+    // EST is UTC-5 and EDT UTC-4. DST ended 2026-11-01 at 02:00 EDT and starts 2027-03-14 at 02:00 EST.
+    [TestCase("2026-12-14T04:59:00Z", "2026-12-13", TestName = "23:59 EST is still the day before")]
+    [TestCase("2026-12-14T05:00:00Z", "2026-12-14", TestName = "00:00 EST starts the day")]
+    [TestCase("2026-11-01T03:59:00Z", "2026-10-31", TestName = "23:59 EDT before DST ends")]
+    [TestCase("2026-11-01T04:00:00Z", "2026-11-01", TestName = "00:00 EDT on the day DST ends")]
+    [TestCase("2026-11-02T04:59:00Z", "2026-11-01", TestName = "23:59 EST after DST ends")]
+    [TestCase("2026-11-02T05:00:00Z", "2026-11-02", TestName = "00:00 EST the day after DST ends")]
+    [TestCase("2027-03-14T04:59:00Z", "2027-03-13", TestName = "23:59 EST before DST starts")]
+    [TestCase("2027-03-14T05:00:00Z", "2027-03-14", TestName = "00:00 EST on the day DST starts")]
+    [TestCase("2027-03-15T03:59:00Z", "2027-03-14", TestName = "23:59 EDT after DST starts")]
+    [TestCase("2027-03-15T04:00:00Z", "2027-03-15", TestName = "00:00 EDT the day after DST starts")]
+    public void TodayIsTheDateInUsEastern(
+        string utc,
+        string expected) =>
+        Assert.That(LibraryRules.Today(DateTimeOffset.Parse(utc)), Is.EqualTo(DateOnly.Parse(expected)));
 }
