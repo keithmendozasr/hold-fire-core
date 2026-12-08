@@ -58,5 +58,17 @@ services:
       seed:
         condition: service_completed_successfully
 
+  # Ends stale attempts (PRD 0004 6.1). The host runs it on a schedule; locally: docker compose run --rm sweep
+  sweep:
+    build:
+      context: .
+      target: sweep
+    profiles: ["sweep"]
+    environment:
+      ConnectionStrings__HoldFire: "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   postgres-data:
