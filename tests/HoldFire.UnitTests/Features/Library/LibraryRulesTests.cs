@@ -105,4 +105,40 @@ public class LibraryRulesTests
 
         Assert.That(library.CurrentCycle?.SchedulingId, Is.EqualTo(reversed.CurrentCycle?.SchedulingId));
     }
+
+    [TestCase(AttemptState.Submitted, true)]
+    [TestCase(AttemptState.NoDecisionSubmitted, true)]
+    [TestCase(AttemptState.Abandoned, false)]
+    [TestCase(AttemptState.Reading, false)]
+    [TestCase(AttemptState.ImageIssued, false)]
+    [TestCase(AttemptState.ImageShown, false)]
+    [TestCase(AttemptState.Reasoning, false)]
+    [TestCase(AttemptState.AwaitingReason, false)]
+    public void OnlyASubmittedAttemptOrANoDecisionMarksItsSchedulingDone(
+        AttemptState state,
+        bool done) =>
+        Assert.That(LibraryRules.DoneStates.Contains(state), Is.EqualTo(done));
+
+    [Test]
+    public void DoneIsMarkedPerScheduling()
+    {
+        var library = Build(new DateOnly(2026, 12, 20), [First, Second], First);
+
+        Assert.That(library.Scenarios.Single(s => s.ScenarioId == Scenario1).Done, Is.True);
+        Assert.That(library.Scenarios.Single(s => s.ScenarioId == Scenario2).Done, Is.False);
+        Assert.That(library.CurrentCycle?.Done, Is.False);
+    }
+
+    [Test]
+    public void AScenarioScheduledAgainIsNotDoneUntilTheTraineeDoesTheRerun()
+    {
+        var rerun = Release(Scenario1, 3, new DateOnly(2027, 1, 11));
+
+        var notYet = Build(rerun.ReleaseDate, [First, Second, rerun], First);
+        var done = Build(rerun.ReleaseDate, [First, Second, rerun], First, rerun);
+
+        Assert.That(notYet.Scenarios[0].Done, Is.False);
+        Assert.That(notYet.Scenarios[0].Schedulings.Single(s => s.SchedulingId == First.SchedulingId).Done, Is.True);
+        Assert.That(done.Scenarios[0].Done, Is.True);
+    }
 }
