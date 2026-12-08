@@ -5,11 +5,11 @@
 
 BEGIN;
 
-INSERT INTO scenarios (id, published) VALUES
-    ('0b7c1d6e-0000-4000-8000-000000000001', true),
-    ('0b7c1d6e-0000-4000-8000-000000000002', true),
-    ('0b7c1d6e-0000-4000-8000-000000000003', true)
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO scenarios (id, title, published) VALUES
+    ('0b7c1d6e-0000-4000-8000-000000000001', '[Dev sample] Parking garage', true),
+    ('0b7c1d6e-0000-4000-8000-000000000002', '[Dev sample] Open front door', true),
+    ('0b7c1d6e-0000-4000-8000-000000000003', '[Dev sample] Red light', true)
+ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;
 
 INSERT INTO scenario_versions (id, scenario_id, number, context_text, image_key, display_time_ms, created_at) VALUES
     (

@@ -5,8 +5,14 @@ namespace HoldFire.Api.Data.Configurations;
 
 internal sealed class ScenarioConfiguration : IEntityTypeConfiguration<Scenario>
 {
+    public const int TitleMaxLength = 120;
+
     public void Configure(EntityTypeBuilder<Scenario> scenario)
     {
+        scenario
+            .Property(s => s.Title)
+            .HasMaxLength(TitleMaxLength);
+
         scenario
             .HasMany(s => s.Versions)
             .WithOne(v => v.Scenario)
