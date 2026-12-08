@@ -132,4 +132,91 @@ public class AttemptImageEndpointsTests
         Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Reasoning));
     }
+
+    [Test]
+    [Category("Security")]
+    public async Task AReplayedLinkIsRefusedWhileTheImageIsStillShown()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var (_, imageUrl) = await ReadyAsync(trainee);
+
+        (await trainee.GetAsync(imageUrl)).Dispose();
+
+        using var replayed = await trainee.GetAsync(imageUrl);
+
+        Assert.That(replayed.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    [Category("Security")]
+    public async Task AnotherAccountCannotUseAValidLink()
+    {
+        using var owner = await AcknowledgedTraineeAsync();
+        using var other = await AcknowledgedTraineeAsync();
+        var (attemptId, imageUrl) = await ReadyAsync(owner);
+
+        using var stolen = await other.GetAsync(imageUrl);
+        using var ownersFetch = await owner.GetAsync(imageUrl);
+
+        Assert.That(stolen.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(ownersFetch.StatusCode, Is.EqualTo(HttpStatusCode.OK), "The refused fetch must not use up the link.");
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.ImageShown));
+    }
+
+    [Test]
+    [Category("Security")]
+    public async Task ALinksTokenIsBoundToItsAttempt()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var (first, firstUrl) = await ReadyAsync(trainee);
+
+        (await trainee.PostAsync($"/attempts/{first}/left")).Dispose();
+
+        var (second, _) = await ReadyAsync(trainee);
+        var token = firstUrl[(firstUrl.IndexOf("?t=", StringComparison.Ordinal) + 3)..];
+
+        using var response = await trainee.GetAsync($"/attempts/{second}/image?t={token}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await StoredAsync(second)).State, Is.EqualTo(AttemptState.ImageIssued));
+    }
+
+    [Test]
+    [Category("Security")]
+    public async Task TheStorageKeyIsNeverSentAndCannotBeUsedToReachTheImage()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(trainee);
+        var imageKey = scheduling.Scenario.Versions[0].ImageKey;
+
+        using var ready = await trainee.PostAsync($"/attempts/{attemptId}/ready");
+        var readyBody = await ready.Content.ReadAsStringAsync();
+        using var keyAsToken = await trainee.GetAsync($"/attempts/{attemptId}/image?t={imageKey}");
+        using var mediaPath = await trainee.GetAsync($"/media/{imageKey}");
+        using var filePath = await trainee.GetAsync($"/{imageKey}.png");
+
+        Assert.That(readyBody, Does.Not.Contain(imageKey));
+        Assert.That(keyAsToken.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(mediaPath.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(filePath.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    [Category("Security")]
+    public async Task NoImageResponseCanBeCached()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var (_, imageUrl) = await ReadyAsync(trainee);
+
+        using var served = await trainee.GetAsync(imageUrl);
+        using var refused = await trainee.GetAsync(imageUrl);
+
+        foreach (var response in new[] { served, refused })
+        {
+            Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+            Assert.That(response.Headers.CacheControl?.Private, Is.True);
+            Assert.That(response.Headers.ETag, Is.Null);
+            Assert.That(response.Content.Headers.LastModified, Is.Null);
+        }
+    }
 }
