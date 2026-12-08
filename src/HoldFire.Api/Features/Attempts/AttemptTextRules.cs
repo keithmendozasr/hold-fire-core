@@ -9,6 +9,11 @@ public static class AttemptTextRules
     /// <summary>Checks a call's reasoning: 20 to 2,000 characters.</summary>
     public static AttemptRefusal? CheckReasoning(string? reasoning)
     {
+        if (!IsWellFormed(reasoning))
+        {
+            return AttemptRefusal.InvalidText;
+        }
+
         var length = Length(reasoning);
 
         if (length < AttemptTextLimits.ReasoningMinLength)
@@ -21,12 +26,17 @@ public static class AttemptTextRules
 
     /// <summary>
     /// Checks a "no decision": no reasoning is asked for. "Other" needs text that is not blank and at most 200
-    /// characters; any other reason takes no text.
+    /// characters; any other reason takes no text, and blank text counts as none.
     /// </summary>
     public static AttemptRefusal? CheckNoDecision(
         NoDecisionReason reason,
         string? otherText)
     {
+        if (!IsWellFormed(otherText))
+        {
+            return AttemptRefusal.InvalidText;
+        }
+
         var length = Length(otherText);
 
         if (reason != NoDecisionReason.Other)
@@ -44,6 +54,23 @@ public static class AttemptTextRules
 
     /// <summary>The text as it is checked and stored: trimmed, and null when blank.</summary>
     public static string? Normalize(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static bool IsWellFormed(string? text)
+    {
+        for (var i = 0; i < (text?.Length ?? 0); i++)
+        {
+            if (char.IsHighSurrogate(text![i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                i++;
+            }
+            else if (char.IsSurrogate(text[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static int Length(string? text) => Normalize(text)?.EnumerateRunes().Count() ?? 0;
 }

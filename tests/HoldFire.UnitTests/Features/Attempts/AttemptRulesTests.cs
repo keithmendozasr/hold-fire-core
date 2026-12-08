@@ -160,8 +160,11 @@ public class AttemptRulesTests
 
         clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs - 1));
 
+        var lastActivityAt = attempt.LastActivityAt;
+
         Assert.That(AttemptRules.Call(attempt, Decision.Shoot, Now), Is.EqualTo(AttemptRefusal.ImageNotHidden));
         Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageShown));
+        Assert.That(attempt.LastActivityAt, Is.EqualTo(lastActivityAt));
     }
 
     [Test]

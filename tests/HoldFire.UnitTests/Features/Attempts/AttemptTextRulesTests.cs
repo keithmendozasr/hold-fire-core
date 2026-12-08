@@ -64,4 +64,22 @@ public class AttemptTextRulesTests
         Assert.That(
             AttemptTextRules.CheckNoDecision(NoDecisionReason.Other, new string('a', length)),
             Is.EqualTo(expected));
+
+    [TestCase(0xD800)]
+    [TestCase(0xDC00)]
+    [TestCase(0xD83C)]
+    public void UnpairedSurrogatesAreRefused(int surrogate)
+    {
+        var lone = ((char)surrogate).ToString();
+
+        Assert.That(
+            AttemptTextRules.CheckReasoning(new string('a', 20) + lone),
+            Is.EqualTo(AttemptRefusal.InvalidText));
+        Assert.That(
+            AttemptTextRules.CheckNoDecision(NoDecisionReason.Other, "a" + lone),
+            Is.EqualTo(AttemptRefusal.InvalidText));
+        Assert.That(
+            AttemptTextRules.CheckNoDecision(NoDecisionReason.Pace, lone),
+            Is.EqualTo(AttemptRefusal.InvalidText));
+    }
 }
