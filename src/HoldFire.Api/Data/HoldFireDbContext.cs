@@ -16,6 +16,8 @@ public class HoldFireDbContext(DbContextOptions<HoldFireDbContext> options) : Db
 
     public DbSet<Attempt> Attempts => Set<Attempt>();
 
+    public DbSet<ImageGrant> ImageGrants => Set<ImageGrant>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(HoldFireDbContext).Assembly);
 }
