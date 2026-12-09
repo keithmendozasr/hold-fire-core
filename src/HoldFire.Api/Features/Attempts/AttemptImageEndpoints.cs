@@ -8,11 +8,8 @@ using Microsoft.Net.Http.Headers;
 namespace HoldFire.Api.Features.Attempts;
 
 /// <summary>
-/// Serves an attempt's image once (PRD 0004 2.1, 3.1, 3.2). The link Ready returns carries a single-use token bound
-/// to the attempt. The image is served only to the attempt's account on its session, only with that token, and only
-/// while the attempt is waiting for its image; serving it moves the attempt on, under the same concurrency token as
-/// every step, so a second fetch is refused however it is made. The image is shown from the moment the bytes are
-/// served. Every refusal is a bare 404, so a probe learns nothing, and nothing is cacheable.
+/// Serving the image moves the attempt on under the same concurrency token as every step, so a second fetch is
+/// refused however it is made (PRD 0004 3.1, 3.2). Every refusal is a bare 404, so a probe learns nothing.
 /// </summary>
 public static class AttemptImageEndpoints
 {

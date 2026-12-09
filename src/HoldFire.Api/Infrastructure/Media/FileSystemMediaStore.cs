@@ -2,10 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace HoldFire.Api.Infrastructure.Media;
 
-/// <summary>
-/// Reads images from a folder, for the local stack: the file is the key plus .jpg, .png or .webp. A key that is not
-/// letters, digits and hyphens is never looked up, so no key can reach outside the folder.
-/// </summary>
+/// <summary>A key that is not letters, digits and hyphens is never looked up, so no key can reach outside the folder.</summary>
 public sealed partial class FileSystemMediaStore(string root) : IMediaStore
 {
     public const string ConfigurationKey = "Media:Root";

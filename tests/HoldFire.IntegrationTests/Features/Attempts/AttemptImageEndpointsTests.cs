@@ -50,7 +50,6 @@ public class AttemptImageEndpointsTests
         return (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!.Id;
     }
 
-    /// <summary>Starts an attempt and taps Ready; returns the attempt and its image link.</summary>
     private async Task<(Guid AttemptId, string ImageUrl)> ReadyAsync(TraineeClient trainee)
     {
         var attemptId = await StartAsync(trainee);

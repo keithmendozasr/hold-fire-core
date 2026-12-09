@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 
 namespace HoldFire.Api.Features.Attempts;
 
-/// <summary>Single-use image tokens: 256 random bits, sent once to the trainee, stored only as a SHA-256 hash.</summary>
 public static class ImageTokens
 {
     public static (string Token, byte[] Hash) Create()
@@ -12,7 +11,7 @@ public static class ImageTokens
         return (token, Hash(token));
     }
 
-    /// <summary>Whether the token is the one behind the stored hash, compared in constant time.</summary>
+    // Constant time, so response timing does not leak the hash.
     public static bool Matches(
         string? token,
         byte[] hash) =>

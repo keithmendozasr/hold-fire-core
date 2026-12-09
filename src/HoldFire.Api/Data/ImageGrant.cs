@@ -1,9 +1,6 @@
 namespace HoldFire.Api.Data;
 
-/// <summary>
-/// The single-use image link Ready issues for an attempt (PRD 0004 3.1). Only a SHA-256 hash of the token is
-/// stored, so the database alone cannot be used to fetch the image. One per attempt, since Ready happens once.
-/// </summary>
+/// <summary>Only a hash of the token is stored, so the database alone cannot be used to fetch the image.</summary>
 public class ImageGrant
 {
     public Guid AttemptId { get; set; }
