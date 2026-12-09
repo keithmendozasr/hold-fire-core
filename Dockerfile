@@ -18,7 +18,7 @@ WORKDIR /bundle
 COPY --from=bundle /bundle/efbundle .
 ENTRYPOINT ["./efbundle"]
 
-# Attempt sweep job: ends attempts nobody will come back to (PRD 0004 6.1). The host runs it on a schedule.
+# Attempt sweep job (PRD 0004 6.1); the host runs it on a schedule.
 FROM build AS sweep-build
 RUN dotnet publish src/HoldFire.Sweep/HoldFire.Sweep.csproj --configuration Release --output /sweep
 

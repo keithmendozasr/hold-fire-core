@@ -58,7 +58,7 @@ services:
       seed:
         condition: service_completed_successfully
 
-  # Ends stale attempts (PRD 0004 6.1). The host runs it on a schedule; locally: docker compose run --rm sweep
+  # Run on demand locally: docker compose run --rm sweep
   sweep:
     build:
       context: .
