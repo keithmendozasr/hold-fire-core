@@ -77,7 +77,7 @@ public class AttemptEndpointsTests
         using var image = await trainee.GetAsync(imageUrl);
 
         image.EnsureSuccessStatusCode();
-        factory.Clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs));
+        factory.Clock.Advance(AttemptRules.RenderGrace + TimeSpan.FromMilliseconds(DisplayTimeMs));
 
         return (trainee, attemptId);
     }

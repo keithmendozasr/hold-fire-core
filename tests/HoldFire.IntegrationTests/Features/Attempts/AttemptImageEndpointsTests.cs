@@ -69,7 +69,7 @@ public class AttemptImageEndpointsTests
     }
 
     [Test]
-    public async Task TheImageIsServedOnceAndStampsItsShownAndHiddenTimes()
+    public async Task TheImageIsServedOnceAndStampsItsServedTime()
     {
         using var trainee = await AcknowledgedTraineeAsync();
         var (attemptId, imageUrl) = await ReadyAsync(trainee);
@@ -82,9 +82,9 @@ public class AttemptImageEndpointsTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
         Assert.That(await response.Content.ReadAsByteArrayAsync(), Is.EqualTo(FakeMediaStore.Image));
-        Assert.That(stored.State, Is.EqualTo(AttemptState.ImageShown));
-        Assert.That(stored.ImageShownAt, Is.EqualTo(Now));
-        Assert.That(stored.ImageHiddenAt, Is.EqualTo(Now.AddMilliseconds(DisplayTimeMs)));
+        Assert.That(stored.State, Is.EqualTo(AttemptState.ImageServed));
+        Assert.That(stored.ImageServedAt, Is.EqualTo(Now));
+        Assert.That(stored.ImageShownAt, Is.Null);
     }
 
     [Test]
@@ -108,7 +108,7 @@ public class AttemptImageEndpointsTests
         var (attemptId, imageUrl) = await ReadyAsync(trainee);
 
         (await trainee.GetAsync(imageUrl)).Dispose();
-        factory.Clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs + 1));
+        factory.Clock.Advance(AttemptRules.RenderGrace + TimeSpan.FromMilliseconds(DisplayTimeMs + 1));
 
         using var again = await trainee.GetAsync(imageUrl);
 
@@ -123,7 +123,7 @@ public class AttemptImageEndpointsTests
         var (attemptId, imageUrl) = await ReadyAsync(trainee);
 
         (await trainee.GetAsync(imageUrl)).Dispose();
-        factory.Clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs + 1000));
+        factory.Clock.Advance(AttemptRules.RenderGrace + TimeSpan.FromMilliseconds(DisplayTimeMs + 1000));
         (await trainee.PostAsync($"/attempts/{attemptId}/call", new CallRequest(Decision.Shoot))).Dispose();
 
         using var again = await trainee.GetAsync(imageUrl);
@@ -159,7 +159,7 @@ public class AttemptImageEndpointsTests
 
         Assert.That(stolen.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(ownersFetch.StatusCode, Is.EqualTo(HttpStatusCode.OK), "The refused fetch must not use up the link.");
-        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.ImageShown));
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.ImageServed));
     }
 
     [Test]
