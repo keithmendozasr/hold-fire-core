@@ -68,7 +68,8 @@ public class AttemptEndpointsTests
     }
 
     /// <summary>
-    /// Stands in for the image endpoint (PR 7): applies the rule it will apply when it serves the image bytes.
+    /// Stands in for the image endpoint and the client's rendered report (PR 7): the display time only starts once the
+    /// image counts as shown.
     /// </summary>
     private async Task ServeImageAsync(Guid attemptId)
     {
@@ -77,6 +78,7 @@ public class AttemptEndpointsTests
         var attempt = await database.Attempts.SingleAsync(a => a.Id == attemptId);
 
         Assert.That(AttemptRules.ImageServed(attempt, Now), Is.Null);
+        Assert.That(AttemptRules.ImageRendered(attempt, Now), Is.Null);
         await database.SaveChangesAsync();
     }
 
