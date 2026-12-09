@@ -6,7 +6,6 @@ namespace HoldFire.Api.Features.Attempts;
 /// </summary>
 public static class AttemptTextRules
 {
-    /// <summary>Checks a call's reasoning: 20 to 2,000 characters.</summary>
     public static AttemptRefusal? CheckReasoning(string? reasoning)
     {
         if (!IsWellFormed(reasoning))
