@@ -5,6 +5,7 @@ public enum AttemptState
 {
     Reading,
     ImageIssued,
+    ImageServed,
     ImageShown,
     Reasoning,
     AwaitingReason,

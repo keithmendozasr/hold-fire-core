@@ -38,11 +38,20 @@ public class AttemptRulesTests
         return attempt;
     }
 
-    private Attempt ImageShown()
+    private Attempt ImageServed()
     {
         var attempt = ImageIssued();
 
         AttemptRules.ImageServed(attempt, Now);
+
+        return attempt;
+    }
+
+    private Attempt ImageShown()
+    {
+        var attempt = ImageServed();
+
+        AttemptRules.ImageRendered(attempt, Now);
 
         return attempt;
     }
@@ -91,16 +100,79 @@ public class AttemptRulesTests
     }
 
     [Test]
-    public void ServingTheImageShowsItForTheDisplayTime()
+    public void ServingTheImageDoesNotStartTheDisplayTime()
     {
         var attempt = ImageIssued();
 
         clock.Advance(TimeSpan.FromMilliseconds(300));
 
         Assert.That(AttemptRules.ImageServed(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageServed));
+        Assert.That(attempt.ImageServedAt, Is.EqualTo(Now));
+        Assert.That(attempt.ImageShownAt, Is.Null);
+        Assert.That(attempt.ImageHiddenAt, Is.Null);
+    }
+
+    [Test]
+    public void TheClientReportingTheImageRenderedShowsItForTheDisplayTime()
+    {
+        var attempt = ImageServed();
+
+        clock.Advance(AttemptRules.RenderGrace - TimeSpan.FromMilliseconds(1));
+
+        Assert.That(AttemptRules.ImageRendered(attempt, Now), Is.Null);
         Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageShown));
         Assert.That(attempt.ImageShownAt, Is.EqualTo(Now));
         Assert.That(attempt.ImageHiddenAt, Is.EqualTo(Now.AddMilliseconds(DisplayTimeMs)));
+    }
+
+    [Test]
+    public void WithoutAReportTheImageCountsAsShownWhenTheRenderGraceEnds()
+    {
+        var attempt = ImageServed();
+        var shownAt = Now + AttemptRules.RenderGrace;
+
+        clock.Advance(AttemptRules.RenderGrace - TimeSpan.FromMilliseconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageServed));
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageShown));
+        Assert.That(attempt.ImageShownAt, Is.EqualTo(shownAt));
+        Assert.That(attempt.ImageHiddenAt, Is.EqualTo(shownAt.AddMilliseconds(DisplayTimeMs)));
+    }
+
+    [Test]
+    public void AReportAfterTheRenderGraceEndsIsRefusedAndKeepsTheGraceEndAsTheShownTime()
+    {
+        var attempt = ImageServed();
+        var shownAt = Now + AttemptRules.RenderGrace;
+
+        clock.Advance(AttemptRules.RenderGrace + TimeSpan.FromMilliseconds(100));
+
+        Assert.That(AttemptRules.ImageRendered(attempt, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.ImageShownAt, Is.EqualTo(shownAt));
+    }
+
+    [Test]
+    public void ACallWhileTheServedImageAwaitsItsReportIsRefused()
+    {
+        var attempt = ImageServed();
+
+        Assert.That(AttemptRules.Call(attempt, Decision.Shoot, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageServed));
+    }
+
+    [Test]
+    public void AnImageCannotBeReportedRenderedBeforeItIsServed()
+    {
+        var attempt = ImageIssued();
+
+        Assert.That(AttemptRules.ImageRendered(attempt, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.ImageIssued));
     }
 
     [Test]
@@ -286,6 +358,7 @@ public class AttemptRulesTests
 
         attempt.DisplayTimeMs = (int)TimeSpan.FromMinutes(6).TotalMilliseconds;
         AttemptRules.ImageServed(attempt, Now);
+        AttemptRules.ImageRendered(attempt, Now);
         clock.Advance(AttemptRules.InactivityLimit - TimeSpan.FromSeconds(1));
 
         Assert.That(AttemptRules.Evaluate(attempt, Now), Is.False);
@@ -467,6 +540,7 @@ public class AttemptRulesTests
     [
         AttemptRules.Ready,
         AttemptRules.ImageServed,
+        AttemptRules.ImageRendered,
         (attempt, now) => AttemptRules.Call(attempt, Decision.Shoot, now),
         (attempt, now) => AttemptRules.SubmitReasoning(attempt, ValidReasoning, now),
         (attempt, now) => AttemptRules.SubmitNoDecision(attempt, NoDecisionReason.Pace, null, now),
@@ -544,13 +618,14 @@ public class AttemptRulesTests
     }
 
     [Test]
-    public void TheImageIsServedOnlyOnce()
+    public void TheImageIsRenderedOnlyOnce()
     {
         var attempt = ImageShown();
         var hiddenAt = attempt.ImageHiddenAt;
 
         clock.Advance(TimeSpan.FromMilliseconds(200));
 
+        Assert.That(AttemptRules.ImageRendered(attempt, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
         Assert.That(AttemptRules.ImageServed(attempt, Now), Is.EqualTo(AttemptRefusal.OutOfOrder));
         Assert.That(attempt.ImageHiddenAt, Is.EqualTo(hiddenAt));
     }
@@ -613,6 +688,7 @@ public class AttemptRulesTests
         attempt.DisplayTimeMs = (int)(AttemptRules.InactivityLimit - AttemptRules.CallTime - AttemptRules.CallTolerance)
             .TotalMilliseconds;
         AttemptRules.ImageServed(attempt, Now);
+        AttemptRules.ImageRendered(attempt, Now);
 
         var limit = attempt.LastActivityAt + AttemptRules.InactivityLimit;
 
@@ -631,6 +707,7 @@ public class AttemptRulesTests
         attempt.DisplayTimeMs = (int)(AttemptRules.InactivityLimit - AttemptRules.CallTime - AttemptRules.CallTolerance)
             .TotalMilliseconds - 1;
         AttemptRules.ImageServed(attempt, Now);
+        AttemptRules.ImageRendered(attempt, Now);
         clock.Advance(AttemptRules.InactivityLimit);
 
         Assert.That(AttemptRules.Evaluate(attempt, Now), Is.True);

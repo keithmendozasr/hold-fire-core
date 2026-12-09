@@ -13,6 +13,12 @@ public static class AttemptRules
     /// <summary>Allowance on top of <see cref="CallTime"/> for network delay and device clock skew (4.3).</summary>
     public static readonly TimeSpan CallTolerance = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// How long after serving the image the server waits for the client to report it rendered. Past this the image
+    /// counts as shown from the end of the wait, so a client that never reports cannot gain extra viewing time.
+    /// </summary>
+    public static readonly TimeSpan RenderGrace = TimeSpan.FromSeconds(5);
+
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromMinutes(5);
 
     public static bool IsTerminal(AttemptState state) =>
@@ -31,6 +37,20 @@ public static class AttemptRules
         {
             case AttemptState.Reading or AttemptState.ImageIssued or AttemptState.Reasoning:
                 return AbandonIfInactive(attempt, now);
+
+            case AttemptState.ImageServed:
+                var graceEnds = (attempt.ImageServedAt ?? throw new InvalidOperationException("A served image has a serve time.")) +
+                    RenderGrace;
+
+                if (now < graceEnds)
+                {
+                    return false;
+                }
+
+                ShowImage(attempt, graceEnds);
+                Evaluate(attempt, now);
+
+                return true;
 
             case AttemptState.ImageShown:
                 var windowCloses = CallWindowClosesAt(attempt);
@@ -67,16 +87,24 @@ public static class AttemptRules
             attempt.ReadyAt = now;
         });
 
-    /// <summary>The image counts as shown from the moment the server serves it, not when the client renders it (2.1).</summary>
     public static AttemptRefusal? ImageServed(
         Attempt attempt,
         DateTimeOffset now) =>
         Step(attempt, now, AttemptState.ImageIssued, () =>
         {
-            attempt.State = AttemptState.ImageShown;
-            attempt.ImageShownAt = now;
-            attempt.ImageHiddenAt = now.AddMilliseconds(attempt.DisplayTimeMs);
+            attempt.State = AttemptState.ImageServed;
+            attempt.ImageServedAt = now;
         });
+
+    /// <summary>
+    /// The image counts as shown when the client reports it rendered, so the display time is not spent on download
+    /// time (PRD 0004 2.1, 4.3). Without a report in time, <see cref="Evaluate"/> starts it at the end of
+    /// <see cref="RenderGrace"/>.
+    /// </summary>
+    public static AttemptRefusal? ImageRendered(
+        Attempt attempt,
+        DateTimeOffset now) =>
+        Step(attempt, now, AttemptState.ImageServed, () => ShowImage(attempt, now));
 
     public static AttemptRefusal? Call(
         Attempt attempt,
@@ -221,6 +249,15 @@ public static class AttemptRules
         attempt.LastActivityAt = now;
 
         return null;
+    }
+
+    private static void ShowImage(
+        Attempt attempt,
+        DateTimeOffset at)
+    {
+        attempt.State = AttemptState.ImageShown;
+        attempt.ImageShownAt = at;
+        attempt.ImageHiddenAt = at.AddMilliseconds(attempt.DisplayTimeMs);
     }
 
     private static AttemptRefusal RefuseOutOfState(Attempt attempt) =>

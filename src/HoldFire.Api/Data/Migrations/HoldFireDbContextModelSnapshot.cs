@@ -81,6 +81,10 @@ namespace HoldFire.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("image_hidden_at");
 
+                    b.Property<DateTimeOffset?>("ImageServedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("image_served_at");
+
                     b.Property<DateTimeOffset?>("ImageShownAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("image_shown_at");
