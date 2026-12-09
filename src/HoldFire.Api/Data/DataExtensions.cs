@@ -24,7 +24,7 @@ public static class DataExtensions
         return builder;
     }
 
-    /// <summary>The database settings every process shares: PostgreSQL with snake_case names.</summary>
+    /// <summary>Shared so the API and the sweep cannot drift apart on database settings.</summary>
     public static DbContextOptionsBuilder UseHoldFireDatabase(
         this DbContextOptionsBuilder options,
         string? connectionString) =>

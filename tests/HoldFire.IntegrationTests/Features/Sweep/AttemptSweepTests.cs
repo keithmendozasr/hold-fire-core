@@ -6,10 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HoldFire.IntegrationTests.Features.Sweep;
 
-/// <summary>
-/// The sweep ends attempts nobody will come back to, using the attempt rules (checked in the unit tests) on what is
-/// stored. It sweeps the whole shared database, so this fixture's dates are in 2033, after every other fixture's.
-/// </summary>
+/// <summary>The sweep covers the whole shared database, so this fixture's dates are in 2033, after every other fixture's.</summary>
 [TestFixture]
 public class AttemptSweepTests
 {
@@ -32,7 +29,6 @@ public class AttemptSweepTests
         await database.SaveChangesAsync();
     }
 
-    /// <summary>Stores a running attempt last active at <paramref name="lastActivityAt"/>; with an image, it hid then.</summary>
     private async Task<Guid> StoreAsync(
         AttemptState state,
         DateTimeOffset lastActivityAt)

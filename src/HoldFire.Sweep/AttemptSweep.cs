@@ -9,11 +9,9 @@ public sealed record SweepResult(
     int Skipped);
 
 /// <summary>
-/// Ends attempts nobody will come back to (PRD 0004 4.3, 6.1, 6.2). An attempt is brought up to date whenever a
-/// request touches it, but one whose trainee simply went away gets no more requests; the sweep applies the same
-/// <see cref="AttemptRules.Evaluate"/> to those, so reports see them abandoned or recorded as a distraction
-/// "no decision". It saves each attempt with its concurrency token and skips one that a request changed meanwhile:
-/// that request already brought it up to date.
+/// A trainee who went away sends no more requests, so the sweep applies <see cref="AttemptRules.Evaluate"/> to their
+/// attempts (PRD 0004 6.1, 6.2). It skips an attempt that a request changed meanwhile, since that request already
+/// brought it up to date.
 /// </summary>
 public static class AttemptSweep
 {
