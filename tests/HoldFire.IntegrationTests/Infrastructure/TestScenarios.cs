@@ -5,7 +5,6 @@ namespace HoldFire.IntegrationTests.Infrastructure;
 /// <summary>Stores scenarios for a test straight in the database, as the hand-loaded seed does.</summary>
 public static class TestScenarios
 {
-    /// <summary>A published scenario with one version, scheduled for the given date; returns the scheduling.</summary>
     public static async Task<Scheduling> CreateAsync(
         DateOnly releaseDate,
         int displayTimeMs = 2500)

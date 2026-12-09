@@ -5,14 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HoldFire.Api.Features.Attempts;
 
-/// <summary>What happened when a step ran: the attempt was not found, or it was brought up to date and the step applied or refused.</summary>
 public sealed record AttemptStepResult(
     Attempt? Attempt,
     AttemptRefusal? Refusal);
 
 /// <summary>
-/// Loads an attempt, runs one step of <see cref="AttemptRules"/> on it and saves it. Changes that bringing the attempt
-/// up to date made are saved even when the step is refused, so a closed call window or an inactivity limit is stored on
+/// Changes that bringing the attempt up to date made are saved even when the step is refused, so a closed call window or an inactivity limit is stored on
 /// any request. A save that races another request (the xmin token) reloads the attempt and runs the step again on it,
 /// so the rules always decide on the stored state and two end states can never both be recorded.
 /// </summary>
@@ -20,7 +18,6 @@ public static class AttemptStepRunner
 {
     private const int MaxTries = 3;
 
-    /// <summary>Runs a step on an attempt that belongs to the signed-in account and was started on this session.</summary>
     public static Task<AttemptStepResult> RunOwnedAsync(
         HoldFireDbContext database,
         ClaimsPrincipal user,

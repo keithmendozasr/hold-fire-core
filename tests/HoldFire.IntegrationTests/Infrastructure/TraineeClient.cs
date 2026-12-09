@@ -13,7 +13,6 @@ namespace HoldFire.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class TraineeClient : IDisposable
 {
-    /// <summary>The API's JSON: web defaults with enums as strings.</summary>
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },

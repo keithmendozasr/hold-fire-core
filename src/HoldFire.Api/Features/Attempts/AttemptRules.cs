@@ -21,7 +21,6 @@ public static class AttemptRules
 
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromMinutes(5);
 
-    /// <summary>The states an attempt never leaves.</summary>
     public static readonly AttemptState[] TerminalStates =
     [
         AttemptState.Submitted,

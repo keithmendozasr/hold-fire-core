@@ -80,7 +80,6 @@ public class AttemptEndpointsTests
         await database.SaveChangesAsync();
     }
 
-    /// <summary>A trainee whose attempt's image has just hidden.</summary>
     private async Task<(TraineeClient Trainee, Guid AttemptId)> ImageHiddenAsync()
     {
         var trainee = await AcknowledgedTraineeAsync();

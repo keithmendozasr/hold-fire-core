@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HoldFire.Api.Features.Disclaimer;
 
-/// <summary>The one-time training-aid disclaimer acknowledgment, stored with the account (PRD 0004 UF1.1).</summary>
 public static class DisclaimerEndpoints
 {
     public static IEndpointRouteBuilder MapDisclaimerEndpoints(this IEndpointRouteBuilder endpoints)

@@ -42,10 +42,8 @@ public sealed record AttemptView(
 }
 
 /// <summary>
-/// The trainee's side of a run (PRD 0004 1.1 to 6.2). Each endpoint runs one step of <see cref="AttemptRules"/>
-/// through <see cref="AttemptStepRunner"/>; the rules decide, the endpoints only translate. An attempt is visible
-/// only to its account on the session that started it; anyone else gets 404. Problem details name the refusal and
-/// the attempt's state but never echo the trainee's text.
+/// An attempt is visible only to its account on the session that started it; anyone else gets 404. Problem details
+/// name the refusal and the attempt's state but never echo the trainee's text.
 /// </summary>
 public static class AttemptEndpoints
 {
@@ -70,7 +68,6 @@ public static class AttemptEndpoints
         return endpoints;
     }
 
-    /// <summary>Starts an attempt at a scheduling's current scenario version; refused until the disclaimer is acknowledged.</summary>
     private static async Task<Results<Created<StartedAttempt>, NotFound, ProblemHttpResult>> StartAsync(
         Guid schedulingId,
         HoldFireDbContext database,
@@ -126,7 +123,7 @@ public static class AttemptEndpoints
             new StartedAttempt(attempt.Id, attempt.State, version.ContextText));
     }
 
-    /// <summary>The attempt brought up to date. Reading it is not activity.</summary>
+    /// <summary>Reading an attempt is not activity, so it cannot keep an idle attempt alive.</summary>
     private static Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> GetAsync(
         Guid id,
         HoldFireDbContext database,
@@ -239,7 +236,6 @@ public static class AttemptEndpoints
             cancellationToken);
     }
 
-    /// <summary>A heartbeat while the trainee is on the page. The client sends it at most every 30 seconds.</summary>
     private static Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> ActivityAsync(
         Guid id,
         HoldFireDbContext database,
