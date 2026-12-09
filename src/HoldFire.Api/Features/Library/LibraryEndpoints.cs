@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace HoldFire.Api.Features.Library;
 
-/// <summary>The trainee's library (PRD 0004 UF3.1 to UF3.5).</summary>
 public static class LibraryEndpoints
 {
     public static IEndpointRouteBuilder MapLibraryEndpoints(this IEndpointRouteBuilder endpoints)

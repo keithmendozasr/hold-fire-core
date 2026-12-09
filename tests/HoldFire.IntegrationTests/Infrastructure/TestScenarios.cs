@@ -35,7 +35,6 @@ public static class TestScenarios
         return scheduling;
     }
 
-    /// <summary>Stores an attempt that has already reached the given state, for tests that only need its outcome.</summary>
     public static async Task AddAttemptAsync(
         Guid accountId,
         Scheduling scheduling,

@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HoldFire.Api.Features.Library;
 
-/// <summary>Reads what <see cref="LibraryRules"/> needs for one trainee and builds their library.</summary>
 public static class LibraryLoader
 {
     public static async Task<TraineeLibrary> LoadAsync(

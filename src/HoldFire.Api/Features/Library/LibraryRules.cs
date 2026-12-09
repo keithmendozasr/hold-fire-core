@@ -2,7 +2,6 @@ using HoldFire.Api.Features.Attempts;
 
 namespace HoldFire.Api.Features.Library;
 
-/// <summary>A scheduling of a published scenario, as the library rules read it.</summary>
 public sealed record ScheduledRelease(
     Guid SchedulingId,
     Guid ScenarioId,
@@ -22,19 +21,12 @@ public sealed record LibraryScenario(
     bool Done,
     IReadOnlyList<LibraryScheduling> Schedulings);
 
-/// <summary>
-/// One trainee's library: the live scenarios, newest release first, each with its released schedulings; the
-/// current-cycle scheduling; and whether replays are open.
-/// </summary>
 public sealed record TraineeLibrary(
     LibraryScheduling? CurrentCycle,
     bool ReplaysOpen,
     IReadOnlyList<LibraryScenario> Scenarios)
 {
-    /// <summary>
-    /// The kind an attempt started now at the scheduling would be: scheduled for the current cycle until the trainee
-    /// has done it, a replay after that. Null when the trainee cannot start it.
-    /// </summary>
+    /// <summary>Null when the trainee cannot start the scheduling, which the endpoint reports as a refusal.</summary>
     public AttemptKind? KindToStart(Guid schedulingId)
     {
         var scheduling = Scenarios
@@ -50,7 +42,7 @@ public sealed record TraineeLibrary(
     }
 }
 
-/// <summary>The library rules (PRD 0004 UF3.1 to UF3.5). Pure: the caller passes the stored data and the clock in.</summary>
+/// <summary>Pure: the caller passes the stored data and the clock in.</summary>
 public static class LibraryRules
 {
     /// <summary>Release dates and "today" are read in US Eastern time (UF3.3).</summary>
@@ -66,14 +58,8 @@ public static class LibraryRules
     public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Eastern).DateTime);
 
     /// <summary>
-    /// Builds a trainee's library from the published scenarios' schedulings and the schedulings the trainee has done.
-    /// <list type="bullet">
-    /// <item>A scheduling is listed once its release date has arrived; a scenario is live once one of its schedulings is (UF3.1).</item>
-    /// <item>The current cycle is the scheduling with the latest release date on or before today, ties broken by
-    /// scheduling ID so the choice is stable. A rerun is a new scheduling, so it becomes current from its date (UF3.3, UF3.5).</item>
-    /// <item>A scenario is done when its latest released scheduling is done, so a rerun is not done until the trainee does it (UF3.2).</item>
-    /// <item>Once the current cycle is done, every listed scheduling can be replayed, the current one included (UF3.4).</item>
-    /// </list>
+    /// A rerun is a new scheduling, so it becomes the current cycle from its release date. Ties on release date break
+    /// by scheduling ID so the choice is stable between requests (UF3.1 to UF3.5).
     /// </summary>
     public static TraineeLibrary Build(
         IEnumerable<ScheduledRelease> published,
