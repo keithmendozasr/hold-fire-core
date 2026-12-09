@@ -397,6 +397,18 @@ public class AttemptRulesTests
         Assert.That(attempt.EndedAt, Is.EqualTo(Now));
     }
 
+    [Test]
+    public void LeavingWhileTheImageIsShownAbandonsTheAttempt()
+    {
+        var attempt = ImageShown();
+
+        clock.Advance(TimeSpan.FromMilliseconds(DisplayTimeMs - 1));
+
+        Assert.That(AttemptRules.Leave(attempt, Now), Is.Null);
+        Assert.That(attempt.State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(attempt.EndedAt, Is.EqualTo(Now));
+    }
+
     [TestCase(0)]
     [TestCase(4999)]
     public void LeavingBeforeThePickerIsShownAbandonsTheAttempt(int msAfterHide)
