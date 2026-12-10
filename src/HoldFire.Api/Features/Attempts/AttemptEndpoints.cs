@@ -1,4 +1,5 @@
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Library;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,10 @@ public static class AttemptEndpoints
         return endpoints;
     }
 
+    /// <summary>
+    /// A scheduling not in the trainee's library is not found, and one the library does not let them start yet is
+    /// refused. The library, not the client, decides whether the start is scheduled or a replay.
+    /// </summary>
     private static async Task<Results<Created<StartedAttempt>, NotFound, ProblemHttpResult>> StartAsync(
         Guid schedulingId,
         HoldFireDbContext database,
@@ -89,18 +94,28 @@ public static class AttemptEndpoints
                 extensions: new Dictionary<string, object?> { ["code"] = "DisclaimerNotAcknowledged" });
         }
 
-        var version = await database.Schedulings
-            .Where(scheduling => scheduling.Id == schedulingId)
-            .SelectMany(scheduling => scheduling.Scenario.Versions)
-            .OrderByDescending(scenarioVersion => scenarioVersion.Number)
-            .FirstOrDefaultAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var library = await LibraryLoader.LoadAsync(database, accountId, now, cancellationToken);
+        var listed = library.Scenarios.Any(scenario => scenario.Schedulings.Any(s => s.SchedulingId == schedulingId));
 
-        if (version is null)
+        if (!listed)
         {
             return TypedResults.NotFound();
         }
 
-        var now = timeProvider.GetUtcNow();
+        if (library.KindToStart(schedulingId) is not { } kind)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Replays open once the current scenario is done.",
+                extensions: new Dictionary<string, object?> { ["code"] = "CurrentCycleNotDone" });
+        }
+
+        var version = await database.Schedulings
+            .Where(scheduling => scheduling.Id == schedulingId)
+            .SelectMany(scheduling => scheduling.Scenario.Versions)
+            .OrderByDescending(scenarioVersion => scenarioVersion.Number)
+            .FirstAsync(cancellationToken);
         var attempt = new Attempt
         {
             Id = Guid.CreateVersion7(now),
@@ -108,7 +123,7 @@ public static class AttemptEndpoints
             SessionId = httpContext.User.GetSessionId(),
             SchedulingId = schedulingId,
             ScenarioVersionId = version.Id,
-            Kind = AttemptKind.Scheduled,
+            Kind = kind,
             State = AttemptState.Reading,
             DisplayTimeMs = version.DisplayTimeMs,
             StartedAt = now,

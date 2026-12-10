@@ -182,6 +182,12 @@ namespace HoldFire.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("published");
 
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("title");
+
                     b.HasKey("Id")
                         .HasName("pk_scenarios");
 
