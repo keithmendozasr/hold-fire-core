@@ -303,6 +303,7 @@ public static class AttemptEndpoints
         var (status, title) = refusal switch
         {
             AttemptRefusal.AttemptEnded => (StatusCodes.Status409Conflict, "The attempt has ended."),
+            AttemptRefusal.ConcurrentUpdate => (StatusCodes.Status409Conflict, "The attempt changed while this request ran. Try again."),
             AttemptRefusal.OutOfOrder => (StatusCodes.Status409Conflict, "That step does not come next in this attempt."),
             AttemptRefusal.ImageNotHidden => (StatusCodes.Status409Conflict, "The image is still shown."),
             AttemptRefusal.CallWindowClosed => (StatusCodes.Status409Conflict, "The time to make a call has run out."),
