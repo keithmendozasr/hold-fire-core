@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.3 |
-| Date | 2026-12-05 |
+| Version | 0.4 |
+| Date | 2026-12-10 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
@@ -92,7 +92,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
-| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.3, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the 5-second call and the edges of its 1-second tolerance, "no decision" (submitted by its reason alone, or recorded with the distraction reason when the trainee leaves or goes inactive after the call window closes, while leaving before it closes is abandoned), the 5-minute inactivity abandon at each step, the abandon when the page is reported hidden, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
+| T1 | Attempt state machine (1.1, 2.1, 4.1, 4.2, 4.3, 4.4, 6.1) | Unit | With a fake clock: every state and timeout, including the display time starting from the client's render report, the 5-second grace after serving as the fallback (its edges, and a report after it refused as out of order), the 5-second call and the edges of its 1-second tolerance, "no decision" (submitted by its reason alone, or recorded with the distraction reason when the trainee leaves or goes inactive after the call window closes, while leaving before it closes is abandoned), the 5-minute inactivity abandon at each step, the abandon when the page is reported hidden, and that an abandoned attempt cannot resume. Timing logic is pure, so this is the exact and cheap place to test it. |
 | T2 | Server enforces the run (4.3, 4.4, 6.1, 6.2, UF1.1) | Integration | The attempt API refuses out-of-order steps (submit before Ready, a call after the window, a call without reasoning, a "no decision" without its reason, starting before the disclaimer is acknowledged), stores the display time and timestamps, stores an attempt abandoned after Ready as abandoned, stores a timed-out attempt as a "no decision" with the distraction reason even if the page never reports it, and abandons an attempt whose session ends mid-attempt (a later request on that session is refused). It checks that the API uses the T1 rules, not the rules again. |
 | T3 | Image not viewable again before submit (3.1, 3.2) | Integration; Security; Exploratory | Integration: the image endpoint refuses before Ready, after hide and before submit. Security: a replayed image link, another user's attempt link, a guessed storage path, and a cached copy from our response headers are all refused or absent. Exploratory: back, reload, direct URL and browser dev tools. |
 | T4 | Reasoning and Other text length (5.1, 4.2) | Unit; Component | Unit: the server-side rules at their boundaries (a call's reasoning 20 to 2,000 characters, and none required for a "no decision"; Other text required when Other is picked, not blank, and at most 200). Component: the reasoning field and the Other text field show their messages and block submit. |
@@ -100,6 +100,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 | T6 | Library (UF3.1 to UF3.5) | Unit; Integration | Unit: the current-cycle choice with a fake clock (before, between and after release dates, around midnight US Eastern, and after a rerun), which scenarios a trainee may replay, and the done rule (a submitted attempt, including "no decision" and one recorded because the trainee left at the picker, marks a scheduling done; an abandoned attempt does not; a scenario scheduled again is not done until the trainee does that scheduling). Integration: the library API lists live scenarios only, marks the ones this trainee has done, and offers replays only once the current-cycle scenario is done. |
 | T7 | Main path (UF1.1, 1.1 to 4.4) | Frontend E2E | One run in a real browser: acknowledge the disclaimer, Ready, image, call, reasoning, submit. The same run continues to the result screen from [0005](0005-grading-and-results.md) with the stub LLM, since the two are built together. This is the only end-to-end test of the run. |
 | T8 | Page hidden is reported (6.1) | Component | With a fake `visibilitychange` event, the run screen reports the page as hidden to the attempt API. What the server does with the report is checked in T1 and T2, not here. |
+| T9 | Image rendered is reported (2.1) | Component | With a fake image load event, the run screen reports the image rendered to the attempt API. What the server does with the report, including the grace, is checked in T1, not here. |
 
 **Exploratory charters**
 
@@ -122,3 +123,4 @@ Video, multi-image and tap-to-shoot scenarios. Screenshot prevention. Native app
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice with throwaway scaffolding (hand-loaded scenarios, dev-only sign-in); this PRD is now step 1. |
 | 0.3 | 2026-12-05 | Linked ADR 0001 (database) and ADR 0002 (backend and hosting). |
+| 0.4 | 2026-12-10 | 2.1 and 4.3: the display time starts when the client reports the image rendered, with a 5-second grace after serving as the fallback. Test plan: T1 covers the render report and the grace, and the new T9 checks the run screen reports the render. |
