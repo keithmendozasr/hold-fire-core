@@ -1,4 +1,5 @@
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Attempts;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -72,13 +73,33 @@ public static class DevSignInEndpoints
         return TypedResults.Ok(new DevSignInResponse(account.Id));
     }
 
-    private static async Task<NoContent> SignOutAsync(HoldFireDbContext database, TimeProvider timeProvider, HttpContext httpContext)
+    /// <summary>Ends the session on the server, and with it any attempt still running on it (PRD 0004 6.1).</summary>
+    private static async Task<NoContent> SignOutAsync(
+        HoldFireDbContext database,
+        TimeProvider timeProvider,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
     {
         var sessionId = httpContext.User.GetSessionId();
+        var now = timeProvider.GetUtcNow();
 
         await database.Sessions
             .Where(session => session.Id == sessionId && session.EndedAt == null)
-            .ExecuteUpdateAsync(update => update.SetProperty(session => session.EndedAt, timeProvider.GetUtcNow()));
+            .ExecuteUpdateAsync(update => update.SetProperty(session => session.EndedAt, now), cancellationToken);
+
+        var running = await database.Attempts
+            .Where(attempt => attempt.SessionId == sessionId && !AttemptRules.TerminalStates.Contains(attempt.State))
+            .Select(attempt => attempt.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var attemptId in running)
+        {
+            await AttemptStepRunner.RunAsync(
+                database,
+                database.Attempts.Where(attempt => attempt.Id == attemptId),
+                attempt => AttemptRules.Leave(attempt, now),
+                cancellationToken);
+        }
 
         await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
