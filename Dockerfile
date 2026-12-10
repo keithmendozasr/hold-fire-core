@@ -18,6 +18,15 @@ WORKDIR /bundle
 COPY --from=bundle /bundle/efbundle .
 ENTRYPOINT ["./efbundle"]
 
+# Attempt sweep job (PRD 0004 6.1); the host runs it on a schedule.
+FROM build AS sweep-build
+RUN dotnet publish src/HoldFire.Sweep/HoldFire.Sweep.csproj --configuration Release --output /sweep
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS sweep
+WORKDIR /sweep
+COPY --from=sweep-build /sweep .
+ENTRYPOINT ["dotnet", "HoldFire.Sweep.dll"]
+
 # chiseled-extra: minimal and non-root, with the time zone data and ICU that America/New_York needs (ADR 0002).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS api
 WORKDIR /app
