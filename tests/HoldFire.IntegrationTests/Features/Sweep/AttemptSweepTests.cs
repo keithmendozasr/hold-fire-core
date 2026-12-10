@@ -16,30 +16,22 @@ public class AttemptSweepTests
 
     private Scheduling scheduling = null!;
 
-    private Guid accountId;
-
     [OneTimeSetUp]
-    public async Task CreateScenarioAndAccount()
-    {
-        scheduling = await TestScenarios.CreateAsync(new DateOnly(2033, 2, 1), DisplayTimeMs);
+    public async Task CreateScenario() => scheduling = await TestScenarios.CreateAsync(new DateOnly(2033, 2, 1), DisplayTimeMs);
 
-        await using var database = PostgresDatabase.CreateContext();
-
-        accountId = database.Accounts.Add(new Account { Id = Guid.CreateVersion7(), Status = AccountStatus.Active, CreatedAt = Now }).Entity.Id;
-        await database.SaveChangesAsync();
-    }
-
+    /// <summary>Each attempt gets its own account, since an account can have only one running attempt per scheduling.</summary>
     private async Task<Guid> StoreAsync(
         AttemptState state,
         DateTimeOffset lastActivityAt)
     {
         await using var database = PostgresDatabase.CreateContext();
 
+        var account = database.Accounts.Add(new Account { Id = Guid.CreateVersion7(), Status = AccountStatus.Active, CreatedAt = Now }).Entity;
         var shown = state is AttemptState.ImageShown or AttemptState.Reasoning or AttemptState.AwaitingReason;
         var attempt = database.Attempts.Add(new Attempt
         {
             Id = Guid.CreateVersion7(),
-            AccountId = accountId,
+            AccountId = account.Id,
             SchedulingId = scheduling.Id,
             ScenarioVersionId = scheduling.Scenario.Versions[0].Id,
             Kind = AttemptKind.Scheduled,
