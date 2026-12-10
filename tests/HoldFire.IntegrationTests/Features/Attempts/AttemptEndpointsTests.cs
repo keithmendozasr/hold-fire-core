@@ -191,6 +191,21 @@ public class AttemptEndpointsTests
     }
 
     [Test]
+    public async Task AnIdleAttemptIsAbandonedSoTheTraineeCanStartOver()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var idleId = await StartAsync(trainee, scheduling.Id);
+
+        factory.Clock.Advance(AttemptRules.InactivityLimit + TimeSpan.FromSeconds(1));
+
+        using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That((await StoredAsync(idleId)).State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(await CountAttemptsAsync(trainee.AccountId), Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task SubmittingBeforeReadyIsRefused()
     {
         using var trainee = await AcknowledgedTraineeAsync();
