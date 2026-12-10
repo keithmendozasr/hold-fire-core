@@ -68,18 +68,19 @@ public class AttemptTextRulesTests
     [TestCase(0xD800)]
     [TestCase(0xDC00)]
     [TestCase(0xD83C)]
-    public void UnpairedSurrogatesAreRefused(int surrogate)
+    [TestCase(0)]
+    public void UnstorableCharactersAreRefused(int character)
     {
-        var lone = ((char)surrogate).ToString();
+        var unstorable = ((char)character).ToString();
 
         Assert.That(
-            AttemptTextRules.CheckReasoning(new string('a', 20) + lone),
+            AttemptTextRules.CheckReasoning(new string('a', 20) + unstorable),
             Is.EqualTo(AttemptRefusal.InvalidText));
         Assert.That(
-            AttemptTextRules.CheckNoDecision(NoDecisionReason.Other, "a" + lone),
+            AttemptTextRules.CheckNoDecision(NoDecisionReason.Other, "a" + unstorable),
             Is.EqualTo(AttemptRefusal.InvalidText));
         Assert.That(
-            AttemptTextRules.CheckNoDecision(NoDecisionReason.Pace, lone),
+            AttemptTextRules.CheckNoDecision(NoDecisionReason.Pace, unstorable),
             Is.EqualTo(AttemptRefusal.InvalidText));
     }
 }

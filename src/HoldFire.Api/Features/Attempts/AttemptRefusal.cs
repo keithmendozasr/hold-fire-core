@@ -12,7 +12,7 @@ public enum AttemptRefusal
 
     CallWindowClosed,
 
-    /// <summary>Text containing an unpaired surrogate, which cannot be stored.</summary>
+    /// <summary>Text containing a character that cannot be stored: NUL or an unpaired surrogate.</summary>
     InvalidText,
 
     ReasoningTooShort,
