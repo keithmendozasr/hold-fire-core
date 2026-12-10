@@ -73,8 +73,11 @@ public static class DevSignInEndpoints
         return TypedResults.Ok(new DevSignInResponse(account.Id));
     }
 
-    /// <summary>Ends the session on the server, and with it any attempt still running on it (PRD 0004 6.1).</summary>
-    private static async Task<NoContent> SignOutAsync(
+    /// <summary>
+    /// Ends the session on the server, and with it any attempt still running on it (PRD 0004 6.1). Both happen in one
+    /// transaction, so a failure or a dropped request cannot leave a dead session with attempts still running.
+    /// </summary>
+    private static async Task<Results<NoContent, ProblemHttpResult>> SignOutAsync(
         HoldFireDbContext database,
         TimeProvider timeProvider,
         HttpContext httpContext,
@@ -82,6 +85,8 @@ public static class DevSignInEndpoints
     {
         var sessionId = httpContext.User.GetSessionId();
         var now = timeProvider.GetUtcNow();
+
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
         await database.Sessions
             .Where(session => session.Id == sessionId && session.EndedAt == null)
@@ -94,13 +99,22 @@ public static class DevSignInEndpoints
 
         foreach (var attemptId in running)
         {
-            await AttemptStepRunner.RunAsync(
+            var result = await AttemptStepRunner.RunAsync(
                 database,
                 database.Attempts.Where(attempt => attempt.Id == attemptId),
                 attempt => AttemptRules.Leave(attempt, now),
                 cancellationToken);
+
+            if (result.Refusal is AttemptRefusal.ConcurrentUpdate)
+            {
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "An attempt changed while signing out. Try again.",
+                    extensions: new Dictionary<string, object?> { ["code"] = nameof(AttemptRefusal.ConcurrentUpdate) });
+            }
         }
 
+        await transaction.CommitAsync(cancellationToken);
         await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
         return TypedResults.NoContent();
