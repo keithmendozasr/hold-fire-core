@@ -16,6 +16,38 @@ public class AttemptStepRunnerTests
     [OneTimeSetUp]
     public async Task StoreScenario() => scheduling = await TestScenarios.CreateAsync(new DateOnly(2026, 11, 30));
 
+    [Test]
+    public async Task AStepThatKeepsRacingAnotherRequestIsRefusedAsAConcurrentUpdate()
+    {
+        var attemptId = await StoreReadingAttemptAsync();
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        var result = await AttemptStepRunner.RunAsync(
+            database,
+            database.Attempts.Where(attempt => attempt.Id == attemptId),
+            attempt =>
+            {
+                TouchFromAnotherRequest(attemptId);
+                attempt.LastActivityAt = Started.AddSeconds(1);
+
+                return null;
+            },
+            CancellationToken.None);
+
+        Assert.That(result.Refusal, Is.EqualTo(AttemptRefusal.ConcurrentUpdate));
+        Assert.That(result.Attempt, Is.Not.Null);
+    }
+
+    private static void TouchFromAnotherRequest(Guid attemptId)
+    {
+        using var other = PostgresDatabase.CreateContext();
+
+        other.Attempts
+            .Where(attempt => attempt.Id == attemptId)
+            .ExecuteUpdate(update => update.SetProperty(attempt => attempt.LastActivityAt, Started.AddSeconds(2)));
+    }
+
     private async Task<Guid> StoreReadingAttemptAsync()
     {
         await using var database = PostgresDatabase.CreateContext();
