@@ -166,6 +166,31 @@ public class AttemptEndpointsTests
     }
 
     [Test]
+    public async Task TwoStartsAtTheSameTimeRecordOnlyOneAttempt()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+
+        var responses = await Task.WhenAll(
+            Enumerable
+                .Range(0, 8)
+                .Select(_ => trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts")));
+
+        try
+        {
+            Assert.That(responses.Count(r => r.StatusCode == HttpStatusCode.Created), Is.EqualTo(1));
+            Assert.That(responses.Count(r => r.StatusCode == HttpStatusCode.Conflict), Is.EqualTo(7));
+            Assert.That(await CountAttemptsAsync(trainee.AccountId), Is.EqualTo(1));
+        }
+        finally
+        {
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+        }
+    }
+
+    [Test]
     public async Task SubmittingBeforeReadyIsRefused()
     {
         using var trainee = await AcknowledgedTraineeAsync();
