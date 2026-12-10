@@ -7,6 +7,7 @@ using HoldFire.Api.Features.Health;
 using HoldFire.Api.Features.Library;
 using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.DataProtection;
+using HoldFire.Api.Infrastructure.Media;
 using HoldFire.Api.Infrastructure.Observability;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,7 @@ builder.AddHoldFireObservability();
 builder.AddHoldFireDataProtection();
 builder.AddHoldFireData();
 builder.AddHoldFireSessionAuthentication();
+builder.AddHoldFireMedia();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
@@ -30,6 +32,7 @@ app.MapHealthEndpoints();
 app.MapDevSignInEndpoints(app.Environment);
 app.MapDisclaimerEndpoints();
 app.MapAttemptEndpoints();
+app.MapAttemptImageEndpoints();
 app.MapLibraryEndpoints();
 
 app.Run();

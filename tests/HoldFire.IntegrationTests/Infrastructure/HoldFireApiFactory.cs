@@ -1,4 +1,5 @@
 using HoldFire.Api.Data;
+using HoldFire.Api.Infrastructure.Media;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -10,7 +11,7 @@ namespace HoldFire.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Hosts the API in-process against the test run's PostgreSQL, in the given environment, on a fake clock the tests
-/// move. Cookies are protected with ephemeral keys, since the deployed key ring is not present in tests.
+/// move, with test images. Cookies are protected with ephemeral keys, since the deployed key ring is not present in tests.
 /// </summary>
 public sealed class HoldFireApiFactory(string environment = "Development") : WebApplicationFactory<Program>
 {
@@ -23,6 +24,7 @@ public sealed class HoldFireApiFactory(string environment = "Development") : Web
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<IMediaStore, FakeMediaStore>();
             services
                 .AddDataProtection()
                 .UseEphemeralDataProtectionProvider();

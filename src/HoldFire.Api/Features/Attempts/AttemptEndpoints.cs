@@ -165,18 +165,32 @@ public static class AttemptEndpoints
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
+        var token = "";
         var result = await AttemptStepRunner.RunOwnedAsync(
             database,
             httpContext.User,
             id,
-            attempt => AttemptRules.Ready(attempt, now),
+            attempt =>
+            {
+                var refusal = AttemptRules.Ready(attempt, now);
+
+                if (refusal is null)
+                {
+                    (token, var hash) = ImageTokens.Create();
+                    database.ImageGrants.Add(new ImageGrant { AttemptId = attempt.Id, TokenHash = hash, IssuedAt = now });
+                }
+
+                return refusal;
+            },
             cancellationToken);
 
         return result switch
         {
             { Attempt: null } => TypedResults.NotFound(),
             { Refusal: { } refusal } => Refused(refusal, result.Attempt),
-            _ => TypedResults.Ok(new ReadyResponse($"/attempts/{id}/image", result.Attempt.DisplayTimeMs)),
+            _ => TypedResults.Ok(new ReadyResponse(
+                AttemptImageEndpoints.ImageUrl(id, token),
+                result.Attempt.DisplayTimeMs)),
         };
     }
 
