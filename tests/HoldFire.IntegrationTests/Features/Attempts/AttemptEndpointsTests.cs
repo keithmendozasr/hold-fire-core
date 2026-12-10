@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using HoldFire.Api.Data;
@@ -5,6 +6,8 @@ using HoldFire.Api.Features.Attempts;
 using HoldFire.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HoldFire.IntegrationTests.Features.Attempts;
 
@@ -402,6 +405,31 @@ public class AttemptEndpointsTests
     }
 
     [Test]
+    public async Task AFailureWhileEndingTheSessionLeavesTheSessionAndItsAttemptsAlone()
+    {
+        var failure = new FailAttemptUpdates();
+
+        using var failing = new HoldFireApiFactory(configureServices: services => services.ConfigureDbContext<HoldFireDbContext>(options => options.AddInterceptors(failure)));
+        using var trainee = await TraineeClient.SignInAsync(failing);
+
+        await PostOkAsync(trainee, "/me/disclaimer");
+
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        failure.Armed = true;
+
+        using var response = await trainee.PostAsync("/dev/sign-out");
+
+        failure.Armed = false;
+
+        using var afterwards = await trainee.PostAsync($"/attempts/{attemptId}/activity");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Reading));
+        Assert.That(afterwards.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
     public async Task AnotherAccountCannotSeeOrActOnTheAttempt()
     {
         using var owner = await AcknowledgedTraineeAsync();
@@ -427,5 +455,40 @@ public class AttemptEndpointsTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Reading));
+    }
+
+    private sealed class FailAttemptUpdates : DbCommandInterceptor
+    {
+        public bool Armed { get; set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Fail(command);
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Fail(command);
+
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        private void Fail(DbCommand command)
+        {
+            if (Armed && command.CommandText.StartsWith("UPDATE attempts", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The database failed while abandoning attempts.");
+            }
+        }
     }
 }
