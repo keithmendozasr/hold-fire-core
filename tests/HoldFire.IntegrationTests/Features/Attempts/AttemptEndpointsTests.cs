@@ -101,6 +101,13 @@ public class AttemptEndpointsTests
         return await database.Attempts.SingleAsync(a => a.Id == attemptId);
     }
 
+    private static async Task<int> CountAttemptsAsync(Guid accountId)
+    {
+        await using var database = PostgresDatabase.CreateContext();
+
+        return await database.Attempts.CountAsync(a => a.AccountId == accountId);
+    }
+
     private static async Task<ProblemDetails> ProblemAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ProblemDetails>(TraineeClient.Json))!;
 
@@ -141,6 +148,21 @@ public class AttemptEndpointsTests
         Assert.That(stored.DisplayTimeMs, Is.EqualTo(DisplayTimeMs));
         Assert.That(stored.StartedAt, Is.EqualTo(Now));
         Assert.That(stored.SchedulingId, Is.EqualTo(scheduling.Id));
+    }
+
+    [Test]
+    public async Task StartingWhileAnAttemptAtTheSchedulingIsRunningIsRefused()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var runningId = await StartAsync(trainee, scheduling.Id);
+
+        using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+        var problem = await ProblemAsync(response);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo("AttemptAlreadyRunning"));
+        Assert.That((await StoredAsync(runningId)).State, Is.EqualTo(AttemptState.Reading));
+        Assert.That(await CountAttemptsAsync(trainee.AccountId), Is.EqualTo(1));
     }
 
     [Test]
