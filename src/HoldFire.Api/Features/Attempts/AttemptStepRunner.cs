@@ -12,7 +12,7 @@ public sealed record AttemptStepResult(
 /// <summary>
 /// Changes that bringing the attempt up to date made are saved even when the step is refused, so a closed call window or an inactivity limit is stored on
 /// any request. A save that races another request (the xmin token) reloads the attempt and runs the step again on it,
-/// so the rules always decide on the stored state and two end states can never both be recorded.
+/// so the rules always decide on the stored state and two end states can never both be recorded. Once the retries run out the step is refused as a concurrent update.
 /// </summary>
 public static class AttemptStepRunner
 {
@@ -58,9 +58,14 @@ public static class AttemptStepRunner
 
                 return new AttemptStepResult(attempt, refusal);
             }
-            catch (DbUpdateConcurrencyException) when (tries < MaxTries)
+            catch (DbUpdateConcurrencyException)
             {
                 database.ChangeTracker.Clear();
+
+                if (tries >= MaxTries)
+                {
+                    return new AttemptStepResult(attempt, AttemptRefusal.ConcurrentUpdate);
+                }
             }
         }
     }
