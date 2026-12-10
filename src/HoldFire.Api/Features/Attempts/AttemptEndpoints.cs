@@ -1,7 +1,9 @@
 using HoldFire.Api.Data;
+using HoldFire.Api.Data.Configurations;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace HoldFire.Api.Features.Attempts;
 
@@ -89,6 +91,23 @@ public static class AttemptEndpoints
                 extensions: new Dictionary<string, object?> { ["code"] = "DisclaimerNotAcknowledged" });
         }
 
+        var now = timeProvider.GetUtcNow();
+        var running = await database.Attempts
+            .Where(earlier => earlier.AccountId == accountId &&
+                earlier.SchedulingId == schedulingId &&
+                !AttemptRules.TerminalStates.Contains(earlier.State))
+            .ToListAsync(cancellationToken);
+
+        foreach (var earlier in running)
+        {
+            AttemptRules.Evaluate(earlier, now);
+        }
+
+        if (running.Any(earlier => !AttemptRules.IsTerminal(earlier.State)))
+        {
+            return AlreadyRunning();
+        }
+
         var version = await database.Schedulings
             .Where(scheduling => scheduling.Id == schedulingId)
             .SelectMany(scheduling => scheduling.Scenario.Versions)
@@ -100,7 +119,6 @@ public static class AttemptEndpoints
             return TypedResults.NotFound();
         }
 
-        var now = timeProvider.GetUtcNow();
         var attempt = new Attempt
         {
             Id = Guid.CreateVersion7(now),
@@ -116,7 +134,19 @@ public static class AttemptEndpoints
         };
 
         database.Attempts.Add(attempt);
-        await database.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: AttemptConfiguration.RunningAttemptIndex,
+            })
+        {
+            return AlreadyRunning();
+        }
 
         return TypedResults.Created(
             $"/attempts/{attempt.Id}",
@@ -324,6 +354,12 @@ public static class AttemptEndpoints
                 ["state"] = attempt.State.ToString(),
             });
     }
+
+    private static ProblemHttpResult AlreadyRunning() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "An attempt at this scenario is already running.",
+            extensions: new Dictionary<string, object?> { ["code"] = "AttemptAlreadyRunning" });
 
     private static ProblemHttpResult MissingField(string field) =>
         TypedResults.Problem(
