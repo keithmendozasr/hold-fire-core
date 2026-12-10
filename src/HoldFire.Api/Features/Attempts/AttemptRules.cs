@@ -3,14 +3,14 @@ using HoldFire.Api.Data;
 namespace HoldFire.Api.Features.Attempts;
 
 /// <summary>
-/// The attempt state machine (PRD 0004 1.1 to 6.1). A refused step can still have changed the attempt, because every
-/// step first applies any deadline that had passed (<see cref="Evaluate"/>).
+/// A refused step can still have changed the attempt, because every step first applies any deadline that had passed
+/// (<see cref="Evaluate"/>).
 /// </summary>
 public static class AttemptRules
 {
     public static readonly TimeSpan CallTime = TimeSpan.FromSeconds(5);
 
-    /// <summary>Allowance on top of <see cref="CallTime"/> for network delay and device clock skew (4.3).</summary>
+    /// <summary>Allowance on top of <see cref="CallTime"/> for network delay and device clock skew.</summary>
     public static readonly TimeSpan CallTolerance = TimeSpan.FromSeconds(1);
 
     /// <summary>
@@ -97,9 +97,8 @@ public static class AttemptRules
         });
 
     /// <summary>
-    /// The image counts as shown when the client reports it rendered, so the display time is not spent on download
-    /// time (PRD 0004 2.1, 4.3). Without a report in time, <see cref="Evaluate"/> starts it at the end of
-    /// <see cref="RenderGrace"/>.
+    /// Starts the display time from the client's render report, so download time is not spent. Without a report in
+    /// time, <see cref="Evaluate"/> starts it at the end of <see cref="RenderGrace"/>.
     /// </summary>
     public static AttemptRefusal? ImageRendered(
         Attempt attempt,
@@ -180,9 +179,6 @@ public static class AttemptRules
         return null;
     }
 
-    /// <summary>
-    /// A heartbeat is valid at every step, including while the image is shown: the trainee is watching, not idle (6.1).
-    /// </summary>
     public static AttemptRefusal? Activity(
         Attempt attempt,
         DateTimeOffset now)

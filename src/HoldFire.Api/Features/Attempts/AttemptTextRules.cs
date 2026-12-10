@@ -1,8 +1,7 @@
 namespace HoldFire.Api.Features.Attempts;
 
 /// <summary>
-/// The server-side rules for the trainee's text (PRD 0004 4.2 and 5.1). Text is measured after trimming leading and
-/// trailing whitespace, and in characters (Unicode code points, as PostgreSQL counts a varchar), not UTF-16 units.
+/// Lengths count Unicode code points rather than UTF-16 units because that is how PostgreSQL counts a varchar.
 /// </summary>
 public static class AttemptTextRules
 {
@@ -23,10 +22,6 @@ public static class AttemptTextRules
         return length > AttemptTextLimits.ReasoningMaxLength ? AttemptRefusal.ReasoningTooLong : null;
     }
 
-    /// <summary>
-    /// Checks a "no decision": no reasoning is asked for. "Other" needs text that is not blank and at most 200
-    /// characters; any other reason takes no text, and blank text counts as none.
-    /// </summary>
     public static AttemptRefusal? CheckNoDecision(
         NoDecisionReason reason,
         string? otherText)
