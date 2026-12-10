@@ -11,8 +11,11 @@ namespace HoldFire.IntegrationTests.Infrastructure;
 /// <summary>
 /// Hosts the API in-process against the test run's PostgreSQL, in the given environment, on a fake clock the tests
 /// move. Cookies are protected with ephemeral keys, since the deployed key ring is not present in tests.
+/// <paramref name="configureServices"/> lets a test replace or add services, for example to make the database fail.
 /// </summary>
-public sealed class HoldFireApiFactory(string environment = "Development") : WebApplicationFactory<Program>
+public sealed class HoldFireApiFactory(
+    string environment = "Development",
+    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 7, 15, 0, 0, TimeSpan.Zero));
 
@@ -26,6 +29,7 @@ public sealed class HoldFireApiFactory(string environment = "Development") : Web
             services
                 .AddDataProtection()
                 .UseEphemeralDataProtectionProvider();
+            configureServices?.Invoke(services);
         });
     }
 }
