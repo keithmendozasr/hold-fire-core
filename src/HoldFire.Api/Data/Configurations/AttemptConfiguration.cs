@@ -6,6 +6,12 @@ namespace HoldFire.Api.Data.Configurations;
 
 internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
 {
+    /// <summary>
+    /// Holds when two requests start an attempt at the same scheduling together, which a read before the insert
+    /// cannot stop. The filter lists the terminal states of <see cref="AttemptRules.TerminalStates"/> by name.
+    /// </summary>
+    public const string RunningAttemptIndex = "ux_attempts_running_per_scheduling";
+
     public void Configure(EntityTypeBuilder<Attempt> attempt)
     {
         attempt
@@ -65,9 +71,15 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
             .IsRowVersion();
 
         attempt
-            .HasIndex(a => new { a.AccountId, a.SchedulingId });
+            .HasIndex(a => new { a.AccountId, a.SchedulingId }, "AccountScheduling");
 
         attempt
             .HasIndex(a => new { a.State, a.LastActivityAt });
+
+        attempt
+            .HasIndex(a => new { a.AccountId, a.SchedulingId }, "AccountSchedulingRunning")
+            .HasDatabaseName(RunningAttemptIndex)
+            .IsUnique()
+            .HasFilter("state NOT IN ('Submitted', 'NoDecisionSubmitted', 'Abandoned')");
     }
 }

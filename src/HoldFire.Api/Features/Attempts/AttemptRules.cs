@@ -21,8 +21,14 @@ public static class AttemptRules
 
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromMinutes(5);
 
-    public static bool IsTerminal(AttemptState state) =>
-        state is AttemptState.Submitted or AttemptState.NoDecisionSubmitted or AttemptState.Abandoned;
+    public static readonly AttemptState[] TerminalStates =
+    [
+        AttemptState.Submitted,
+        AttemptState.NoDecisionSubmitted,
+        AttemptState.Abandoned,
+    ];
+
+    public static bool IsTerminal(AttemptState state) => TerminalStates.Contains(state);
 
     /// <summary>
     /// Applies every deadline that has passed, as if it had been acted on when it passed: nothing runs between

@@ -5,6 +5,9 @@ public enum AttemptRefusal
 {
     AttemptEnded,
 
+    /// <summary>Another request kept changing the attempt, so the step never ran on a stable copy. Safe to send again.</summary>
+    ConcurrentUpdate,
+
     OutOfOrder,
 
     /// <summary>The call clock starts when the image hides, so an earlier call is refused rather than counted as instant.</summary>
