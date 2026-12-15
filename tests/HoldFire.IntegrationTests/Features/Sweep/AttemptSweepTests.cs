@@ -137,4 +137,28 @@ public class AttemptSweepTests
 
         Assert.That(second, Is.EqualTo(new SweepResult(0, 0, 0)));
     }
+
+    [Test]
+    public async Task AnAttemptThatFailsDoesNotStopTheRestBeingSwept()
+    {
+        var stale = Now.AddMinutes(-30);
+        var unreadable = await StoreAsync(AttemptState.ImageServed, stale);
+        var reading = await StoreAsync(AttemptState.Reading, stale);
+
+        try
+        {
+            var result = await SweepAsync();
+
+            Assert.That(result.Failed, Is.EqualTo(1));
+            Assert.That((await StoredAsync(reading)).State, Is.EqualTo(AttemptState.Abandoned));
+        }
+        finally
+        {
+            await using var database = PostgresDatabase.CreateContext();
+
+            await database.Attempts
+                .Where(a => a.Id == unreadable)
+                .ExecuteDeleteAsync();
+        }
+    }
 }
