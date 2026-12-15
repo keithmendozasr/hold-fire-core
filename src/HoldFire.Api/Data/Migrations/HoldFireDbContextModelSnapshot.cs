@@ -196,7 +196,10 @@ namespace HoldFire.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_scenarios");
 
-                    b.ToTable("scenarios", (string)null);
+                    b.ToTable("scenarios", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_scenarios_title_not_blank", "length(btrim(title)) > 0");
+                        });
                 });
 
             modelBuilder.Entity("HoldFire.Api.Data.ScenarioVersion", b =>
