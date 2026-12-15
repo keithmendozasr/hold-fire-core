@@ -46,7 +46,6 @@ public static class AttemptTextRules
         return length > AttemptTextLimits.OtherTextMaxLength ? AttemptRefusal.OtherTextTooLong : null;
     }
 
-    /// <summary>The text as it is checked and stored: trimmed, and null when blank.</summary>
     public static string? Normalize(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     // PostgreSQL text cannot hold NUL, and a lone surrogate has no UTF-8 encoding; either would fail at save.

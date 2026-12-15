@@ -10,9 +10,9 @@ public sealed record AttemptStepResult(
     AttemptRefusal? Refusal);
 
 /// <summary>
-/// Changes that bringing the attempt up to date made are saved even when the step is refused, so a closed call window or an inactivity limit is stored on
-/// any request. A save that races another request (the xmin token) reloads the attempt and runs the step again on it,
-/// so the rules always decide on the stored state and two end states can never both be recorded. Once the retries run out the step is refused as a concurrent update.
+/// Bringing the attempt up to date is saved even when the step is refused, so a passed deadline is stored on any
+/// request. A save that loses a race (the xmin token) reloads the attempt and runs the step again, so the rules
+/// always decide on stored state and two end states are never both recorded.
 /// </summary>
 public static class AttemptStepRunner
 {
