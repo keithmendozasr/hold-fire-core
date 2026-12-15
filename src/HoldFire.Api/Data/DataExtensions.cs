@@ -15,9 +15,7 @@ public static class DataExtensions
     {
         var connectionString = builder.Configuration.GetConnectionString(ConnectionStringName);
 
-        builder.Services.AddDbContext<HoldFireDbContext>(options => options
-            .UseNpgsql(connectionString)
-            .UseSnakeCaseNamingConvention());
+        builder.Services.AddDbContext<HoldFireDbContext>(options => options.UseHoldFireDatabase(connectionString));
 
         builder.Services
             .AddHealthChecks()
@@ -25,4 +23,12 @@ public static class DataExtensions
 
         return builder;
     }
+
+    /// <summary>Shared so the API and the sweep cannot drift apart on database settings.</summary>
+    public static DbContextOptionsBuilder UseHoldFireDatabase(
+        this DbContextOptionsBuilder options,
+        string? connectionString) =>
+        options
+            .UseNpgsql(connectionString)
+            .UseSnakeCaseNamingConvention();
 }
