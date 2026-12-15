@@ -55,4 +55,12 @@ public class FileSystemMediaStoreTests
 
         Assert.That(await store.OpenAsync(key, CancellationToken.None), Is.Null);
     }
+
+    [Test]
+    public async Task AKeyEndingInANewlineIsNeverLookedUp()
+    {
+        await File.WriteAllBytesAsync(Path.Combine(root, "media", "scene-1\n.png"), [1, 2, 3]);
+
+        Assert.That(await store.OpenAsync("scene-1\n", CancellationToken.None), Is.Null);
+    }
 }

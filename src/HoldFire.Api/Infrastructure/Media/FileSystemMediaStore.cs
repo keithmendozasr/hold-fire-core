@@ -36,6 +36,6 @@ public sealed partial class FileSystemMediaStore(string root) : IMediaStore
         return Task.FromResult<MediaFile?>(null);
     }
 
-    [GeneratedRegex("^[A-Za-z0-9-]{1,100}$")]
+    [GeneratedRegex("^[A-Za-z0-9-]{1,100}\\z")]
     private static partial Regex SafeKey();
 }
