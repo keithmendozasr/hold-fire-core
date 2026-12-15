@@ -165,16 +165,11 @@ namespace HoldFire.Api.Data.Migrations
                     b.HasIndex("SessionId")
                         .HasDatabaseName("ix_attempts_session_id");
 
-                    b.HasIndex("State", "LastActivityAt")
-                        .HasDatabaseName("ix_attempts_state_last_activity_at");
-
-                    b.HasIndex(new[] { "AccountId", "SchedulingId" }, "AccountScheduling")
+                    b.HasIndex("AccountId", "SchedulingId")
                         .HasDatabaseName("ix_attempts_account_id_scheduling_id");
 
-                    b.HasIndex(new[] { "AccountId", "SchedulingId" }, "AccountSchedulingRunning")
-                        .IsUnique()
-                        .HasDatabaseName("ux_attempts_running_per_scheduling")
-                        .HasFilter("state NOT IN ('Submitted', 'NoDecisionSubmitted', 'Abandoned')");
+                    b.HasIndex("State", "LastActivityAt")
+                        .HasDatabaseName("ix_attempts_state_last_activity_at");
 
                     b.ToTable("attempts", (string)null);
                 });
