@@ -413,6 +413,59 @@ public class AttemptEndpointsTests
         }
     }
 
+    private async Task<(TraineeClient Trainee, Guid AttemptId)> ImageServedAsync()
+    {
+        var trainee = await AcknowledgedTraineeAsync();
+        var attemptId = await StartAsync(trainee, scheduling.Id);
+
+        using var ready = await trainee.PostAsync($"/attempts/{attemptId}/ready");
+        var imageUrl = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!.ImageUrl;
+        using var image = await trainee.GetAsync(imageUrl);
+
+        image.EnsureSuccessStatusCode();
+
+        return (trainee, attemptId);
+    }
+
+    [Test]
+    public async Task ARenderReportStartsTheDisplayTimeWhenItArrives()
+    {
+        var (trainee, attemptId) = await ImageServedAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+            using var response = await trainee.PostAsync($"/attempts/{attemptId}/rendered");
+            var stored = await StoredAsync(attemptId);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(stored.State, Is.EqualTo(AttemptState.ImageShown));
+            Assert.That(stored.ImageShownAt, Is.EqualTo(Now));
+            Assert.That(stored.ImageHiddenAt, Is.EqualTo(Now.AddMilliseconds(DisplayTimeMs)));
+        }
+    }
+
+    [Test]
+    public async Task ARenderReportAfterTheGraceIsRefusedAndTheGraceStartedTheDisplayTime()
+    {
+        var (trainee, attemptId) = await ImageServedAsync();
+
+        using (trainee)
+        {
+            var served = Now;
+
+            factory.Clock.Advance(AttemptRules.RenderGrace + TimeSpan.FromMilliseconds(1));
+
+            using var response = await trainee.PostAsync($"/attempts/{attemptId}/rendered");
+            var stored = await StoredAsync(attemptId);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That((await ProblemAsync(response)).Extensions["code"]?.ToString(), Is.EqualTo("OutOfOrder"));
+            Assert.That(stored.ImageShownAt, Is.EqualTo(served + AttemptRules.RenderGrace));
+        }
+    }
+
     [Test]
     public async Task AnAttemptLeftAfterReadyIsStoredAsAbandoned()
     {

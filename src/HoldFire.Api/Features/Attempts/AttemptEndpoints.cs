@@ -64,6 +64,7 @@ public static class AttemptEndpoints
 
         attempts.MapGet("", GetAsync);
         attempts.MapPost("/ready", ReadyAsync);
+        attempts.MapPost("/rendered", RenderedAsync);
         attempts.MapPost("/call", CallAsync);
         attempts.MapPost("/reasoning", SubmitReasoningAsync);
         attempts.MapPost("/no-decision", SubmitNoDecisionAsync);
@@ -265,6 +266,23 @@ public static class AttemptEndpoints
                 AttemptImageEndpoints.ImageUrl(id, token),
                 result.Attempt.DisplayTimeMs)),
         };
+    }
+
+    private static Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> RenderedAsync(
+        Guid id,
+        HoldFireDbContext database,
+        TimeProvider timeProvider,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+
+        return RunAsync(
+            id,
+            database,
+            httpContext,
+            attempt => AttemptRules.ImageRendered(attempt, now),
+            cancellationToken);
     }
 
     private static async Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> CallAsync(
