@@ -133,7 +133,12 @@ public static class AttemptEndpoints
             .Where(scheduling => scheduling.Id == schedulingId)
             .SelectMany(scheduling => scheduling.Scenario.Versions)
             .OrderByDescending(scenarioVersion => scenarioVersion.Number)
-            .FirstAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (version is null)
+        {
+            return TypedResults.NotFound();
+        }
 
         var attempt = new Attempt
         {
