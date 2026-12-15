@@ -313,6 +313,78 @@ public class AttemptEndpointsTests
     }
 
     [Test]
+    public async Task ReasoningWithAnInvalidCharacterIsRefusedAsABadRequest()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            await PostOkAsync(trainee, $"/attempts/{attemptId}/call", new CallRequest(Decision.Shoot));
+
+            using var response = await trainee.PostAsync(
+                $"/attempts/{attemptId}/reasoning",
+                new ReasoningRequest(ValidReasoning + "\0"));
+            var problem = await ProblemAsync(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo(nameof(AttemptRefusal.InvalidText)));
+            Assert.That((await StoredAsync(attemptId)).Reasoning, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ANoDecisionWithInvalidOtherTextIsRefusedAsABadRequest()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromSeconds(7));
+
+            using var response = await trainee.PostAsync(
+                $"/attempts/{attemptId}/no-decision",
+                new NoDecisionRequest(NoDecisionReason.Other, "Glare \0"));
+            var problem = await ProblemAsync(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo(nameof(AttemptRefusal.InvalidText)));
+            Assert.That((await StoredAsync(attemptId)).NoDecisionReason, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ACallWithANumericDecisionIsRefused(
+        [Values(99, 1, "99", "1")] object decision)
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            using var response = await trainee.PostAsync($"/attempts/{attemptId}/call", new { decision });
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await StoredAsync(attemptId)).Decision, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ANoDecisionWithANumericReasonIsRefused(
+        [Values(42, 1, "42", "1")] object reason)
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromSeconds(7));
+
+            using var response = await trainee.PostAsync($"/attempts/{attemptId}/no-decision", new { reason });
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await StoredAsync(attemptId)).NoDecisionReason, Is.Null);
+        }
+    }
+
+    [Test]
     public async Task ANoDecisionWithoutItsReasonIsRefused()
     {
         var (trainee, attemptId) = await ImageHiddenAsync();
@@ -490,5 +562,24 @@ public class AttemptEndpointsTests
                 throw new InvalidOperationException("The database failed while abandoning attempts.");
             }
         }
+    }
+
+    [Test]
+    public async Task AStartAfterTheAttemptWasSubmittedOrAbandonedIsAccepted()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var firstId = await StartAsync(trainee, scheduling.Id);
+
+        await PostOkAsync(trainee, $"/attempts/{firstId}/ready");
+        await PostOkAsync(trainee, $"/attempts/{firstId}/left");
+
+        var secondId = await StartAsync(trainee, scheduling.Id);
+
+        await PostOkAsync(trainee, $"/attempts/{secondId}/ready");
+        await PostOkAsync(trainee, $"/attempts/{secondId}/left");
+
+        using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 }

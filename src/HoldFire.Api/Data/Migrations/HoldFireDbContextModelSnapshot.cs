@@ -187,10 +187,19 @@ namespace HoldFire.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("published");
 
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("title");
+
                     b.HasKey("Id")
                         .HasName("pk_scenarios");
 
-                    b.ToTable("scenarios", (string)null);
+                    b.ToTable("scenarios", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_scenarios_title_not_blank", "length(btrim(title)) > 0");
+                        });
                 });
 
             modelBuilder.Entity("HoldFire.Api.Data.ScenarioVersion", b =>

@@ -1,5 +1,6 @@
 using HoldFire.Api.Data;
 using HoldFire.Api.Data.Configurations;
+using HoldFire.Api.Features.Library;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +71,10 @@ public static class AttemptEndpoints
         return endpoints;
     }
 
+    /// <summary>
+    /// A scheduling not in the trainee's library is not found, and one the library does not let them start yet is
+    /// refused. The library, not the client, decides whether the start is scheduled or a replay.
+    /// </summary>
     private static async Task<Results<Created<StartedAttempt>, NotFound, ProblemHttpResult>> StartAsync(
         Guid schedulingId,
         HoldFireDbContext database,
@@ -108,6 +113,22 @@ public static class AttemptEndpoints
             return AlreadyRunning();
         }
 
+        var library = await LibraryLoader.LoadAsync(database, accountId, now, cancellationToken);
+        var listed = library.Scenarios.Any(scenario => scenario.Schedulings.Any(s => s.SchedulingId == schedulingId));
+
+        if (!listed)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (library.KindToStart(schedulingId) is not { } kind)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Replays open once the current scenario is done.",
+                extensions: new Dictionary<string, object?> { ["code"] = "CurrentCycleNotDone" });
+        }
+
         var version = await database.Schedulings
             .Where(scheduling => scheduling.Id == schedulingId)
             .SelectMany(scheduling => scheduling.Scenario.Versions)
@@ -126,7 +147,7 @@ public static class AttemptEndpoints
             SessionId = httpContext.User.GetSessionId(),
             SchedulingId = schedulingId,
             ScenarioVersionId = version.Id,
-            Kind = AttemptKind.Scheduled,
+            Kind = kind,
             State = AttemptState.Reading,
             DisplayTimeMs = version.DisplayTimeMs,
             StartedAt = now,
@@ -284,8 +305,7 @@ public static class AttemptEndpoints
     }
 
     /// <summary>
-    /// The page was hidden, closed or navigated away from (6.1). Takes no body, so the browser can send it with
-    /// <c>navigator.sendBeacon</c> as the page goes away.
+    /// Takes no body, so the browser can send it with <c>navigator.sendBeacon</c> as the page goes away (PRD 0004 6.1).
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> LeftAsync(
         Guid id,
@@ -342,6 +362,7 @@ public static class AttemptEndpoints
             AttemptRefusal.OtherTextMissing => (StatusCodes.Status400BadRequest, "Say why when picking Other."),
             AttemptRefusal.OtherTextTooLong => (StatusCodes.Status400BadRequest, "The Other text is too long."),
             AttemptRefusal.OtherTextNotAllowed => (StatusCodes.Status400BadRequest, "Text is taken only with Other."),
+            AttemptRefusal.InvalidText => (StatusCodes.Status400BadRequest, "The text has characters that are not allowed."),
             _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
         };
 
