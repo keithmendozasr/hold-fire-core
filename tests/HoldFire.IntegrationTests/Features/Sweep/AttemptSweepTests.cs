@@ -9,6 +9,7 @@ namespace HoldFire.IntegrationTests.Features.Sweep;
 
 /// <summary>The sweep covers the whole shared database, so this fixture's dates are in 2033, after every other fixture's.</summary>
 [TestFixture]
+[NonParallelizable]
 public class AttemptSweepTests
 {
     private const int DisplayTimeMs = 3000;
