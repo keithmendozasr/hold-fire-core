@@ -19,16 +19,36 @@ internal static class SweepProgram
         builder.Services.AddDbContext<HoldFireDbContext>(options =>
             options.UseHoldFireDatabase(builder.Configuration.GetConnectionString(DataExtensions.ConnectionStringName)));
 
+        builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
+
         using var host = builder.Build();
+
+        // Starting the host is what makes SIGTERM (a scheduler timeout or container stop) raise ApplicationStopping.
+        await host.StartAsync();
+
         await using var scope = host.Services.CreateAsyncScope();
 
         var database = scope.ServiceProvider.GetRequiredService<HoldFireDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<SweepResult>>();
-        var result = await AttemptSweep.RunAsync(
-            database,
-            TimeProvider.System.GetUtcNow(),
-            logger,
-            CancellationToken.None);
+        var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+        SweepResult result;
+
+        try
+        {
+            result = await AttemptSweep.RunAsync(
+                database,
+                TimeProvider.System.GetUtcNow(),
+                logger,
+                stopping);
+        }
+        catch (OperationCanceledException)
+        {
+            logger.LogWarning("Attempt sweep stopped before it finished; the next run picks up the rest.");
+
+            return 1;
+        }
+
+        await host.StopAsync();
 
         logger.LogInformation(
             "Attempt sweep finished: {Updated} updated, {Skipped} skipped because a request changed them first, {Failed} failed.",
