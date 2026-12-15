@@ -4,7 +4,12 @@
 
 ## Test plan coverage
 
-<!-- Which test plan items (T1, T2, ...) from the PRD this PR covers, and the automated tests added or updated for each. If no test plan covers this work, say who approved going ahead without one. -->
+<!-- One entry per test plan item (T1, T2, ...) from the PRD that this PR covers. Under each, list the automated tests that check it as Namespace.Class.Method. If no test plan covers this work, say who approved going ahead without one. -->
+
+- **T1:** <!-- test case description -->
+  - `Namespace.Class.Method`
+- **T2:** <!-- test case description -->
+  - `Namespace.Class.Method`
 
 - [ ] Automated tests added or updated for the changed behavior
 

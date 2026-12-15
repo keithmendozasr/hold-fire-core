@@ -13,8 +13,15 @@ Product requirements (PRDs) and architecture decisions (ADRs) live in `docs/`. T
 - Commits have to be signed.
 - Use the latest stable versions of libraries and tools, but hang back on fresh X.Y.0 releases of libraries with a history of quick follow-up patches, and say so when you do.
 - At the start of a work session, list dependencies (including GitHub Actions versions) that have upgrades available. Do not apply them; just raise them.
-- A doc in `docs/` keeps its version while its PR is open. Bump the version and add a change-log row only when a revision merges to main.
+- A PR that revises a doc in `docs/` raises its version by one step from the version on `main`, with one change-log row, in that same PR. Further changes to the doc in the same PR edit that row's summary and date and don't raise the version again. If `main`'s version moves while the PR is open, rebase and renumber to one step past the new `main` version.
 - An accepted ADR is not revised. A new or changed decision goes in a new ADR that names the one it supersedes, and the old ADR's status becomes "Superseded by ADR-NNNN".
+
+## Code comments
+
+- Comment only what the code and a PRD/ADR reference cannot tell the reader: why it is this way, a non-obvious consequence, or a constraint from outside the code.
+- Don't restate a name, a signature, a value or a branch. A doc comment that only repeats the member's name, or a PRD section number with no reason, goes.
+- A PRD or ADR reference is enough for a rule it already states; don't copy the rule into a comment.
+- Keep comments true when the code changes: update or delete them in the same change.
 
 ## Testing
 

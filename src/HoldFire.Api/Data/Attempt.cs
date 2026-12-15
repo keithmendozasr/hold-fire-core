@@ -38,6 +38,8 @@ public class Attempt
 
     public DateTimeOffset? ReadyAt { get; set; }
 
+    public DateTimeOffset? ImageServedAt { get; set; }
+
     public DateTimeOffset? ImageShownAt { get; set; }
 
     public DateTimeOffset? ImageHiddenAt { get; set; }
