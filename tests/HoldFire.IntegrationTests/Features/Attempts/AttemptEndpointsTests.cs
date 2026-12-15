@@ -313,6 +313,46 @@ public class AttemptEndpointsTests
     }
 
     [Test]
+    public async Task ReasoningWithAnInvalidCharacterIsRefusedAsABadRequest()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            await PostOkAsync(trainee, $"/attempts/{attemptId}/call", new CallRequest(Decision.Shoot));
+
+            using var response = await trainee.PostAsync(
+                $"/attempts/{attemptId}/reasoning",
+                new ReasoningRequest(ValidReasoning + "\0"));
+            var problem = await ProblemAsync(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo(nameof(AttemptRefusal.InvalidText)));
+            Assert.That((await StoredAsync(attemptId)).Reasoning, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ANoDecisionWithInvalidOtherTextIsRefusedAsABadRequest()
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromSeconds(7));
+
+            using var response = await trainee.PostAsync(
+                $"/attempts/{attemptId}/no-decision",
+                new NoDecisionRequest(NoDecisionReason.Other, "Glare \0"));
+            var problem = await ProblemAsync(response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem.Extensions["code"]?.ToString(), Is.EqualTo(nameof(AttemptRefusal.InvalidText)));
+            Assert.That((await StoredAsync(attemptId)).NoDecisionReason, Is.Null);
+        }
+    }
+
+    [Test]
     public async Task ANoDecisionWithoutItsReasonIsRefused()
     {
         var (trainee, attemptId) = await ImageHiddenAsync();
