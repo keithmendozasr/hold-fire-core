@@ -363,6 +363,7 @@ public static class AttemptEndpoints
             AttemptRefusal.OtherTextMissing => (StatusCodes.Status400BadRequest, "Say why when picking Other."),
             AttemptRefusal.OtherTextTooLong => (StatusCodes.Status400BadRequest, "The Other text is too long."),
             AttemptRefusal.OtherTextNotAllowed => (StatusCodes.Status400BadRequest, "Text is taken only with Other."),
+            AttemptRefusal.InvalidText => (StatusCodes.Status400BadRequest, "The text has characters that are not allowed."),
             _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
         };
 
