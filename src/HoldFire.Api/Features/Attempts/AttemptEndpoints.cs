@@ -50,6 +50,8 @@ public sealed record AttemptView(
 /// </summary>
 public static class AttemptEndpoints
 {
+    private const int MaxEvaluateTries = 3;
+
     public static IEndpointRouteBuilder MapAttemptEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints
@@ -97,15 +99,11 @@ public static class AttemptEndpoints
         }
 
         var now = timeProvider.GetUtcNow();
-        var running = await database.Attempts
-            .Where(earlier => earlier.AccountId == accountId &&
-                earlier.SchedulingId == schedulingId &&
-                !AttemptRules.TerminalStates.Contains(earlier.State))
-            .ToListAsync(cancellationToken);
+        var running = await EvaluateRunningAsync(database, accountId, schedulingId, now, cancellationToken);
 
-        foreach (var earlier in running)
+        if (running is null)
         {
-            AttemptRules.Evaluate(earlier, now);
+            return Refused(AttemptRefusal.ConcurrentUpdate, null);
         }
 
         if (running.Any(earlier => !AttemptRules.IsTerminal(earlier.State)))
@@ -172,6 +170,45 @@ public static class AttemptEndpoints
         return TypedResults.Created(
             $"/attempts/{attempt.Id}",
             new StartedAttempt(attempt.Id, attempt.State, version.ContextText));
+    }
+
+    /// <summary>
+    /// Saves what bringing the earlier attempts up to date changed before the new attempt is inserted: the insert would
+    /// otherwise race the update that frees the one-running-attempt index. Returns null when the saves keep losing a race.
+    /// </summary>
+    private static async Task<List<Attempt>?> EvaluateRunningAsync(
+        HoldFireDbContext database,
+        Guid accountId,
+        Guid schedulingId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        for (var tries = 1; tries <= MaxEvaluateTries; tries++)
+        {
+            var running = await database.Attempts
+                .Where(earlier => earlier.AccountId == accountId &&
+                    earlier.SchedulingId == schedulingId &&
+                    !AttemptRules.TerminalStates.Contains(earlier.State))
+                .ToListAsync(cancellationToken);
+
+            foreach (var earlier in running)
+            {
+                AttemptRules.Evaluate(earlier, now);
+            }
+
+            try
+            {
+                await database.SaveChangesAsync(cancellationToken);
+
+                return running;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                database.ChangeTracker.Clear();
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Reading an attempt is not activity, so it cannot keep an idle attempt alive.</summary>
@@ -362,7 +399,7 @@ public static class AttemptEndpoints
 
     private static ProblemHttpResult Refused(
         AttemptRefusal refusal,
-        Attempt attempt)
+        Attempt? attempt)
     {
         var (status, title) = refusal switch
         {
@@ -386,7 +423,7 @@ public static class AttemptEndpoints
             extensions: new Dictionary<string, object?>
             {
                 ["code"] = refusal.ToString(),
-                ["state"] = attempt.State.ToString(),
+                ["state"] = attempt?.State.ToString(),
             });
     }
 
