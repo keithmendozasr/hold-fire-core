@@ -563,4 +563,23 @@ public class AttemptEndpointsTests
             }
         }
     }
+
+    [Test]
+    public async Task AStartAfterTheAttemptWasSubmittedOrAbandonedIsAccepted()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var firstId = await StartAsync(trainee, scheduling.Id);
+
+        await PostOkAsync(trainee, $"/attempts/{firstId}/ready");
+        await PostOkAsync(trainee, $"/attempts/{firstId}/left");
+
+        var secondId = await StartAsync(trainee, scheduling.Id);
+
+        await PostOkAsync(trainee, $"/attempts/{secondId}/ready");
+        await PostOkAsync(trainee, $"/attempts/{secondId}/left");
+
+        using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+    }
 }
