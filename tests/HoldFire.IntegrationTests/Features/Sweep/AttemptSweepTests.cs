@@ -40,6 +40,7 @@ public class AttemptSweepTests
             DisplayTimeMs = DisplayTimeMs,
             StartedAt = lastActivityAt.AddMinutes(-1),
             ReadyAt = state == AttemptState.Reading ? null : lastActivityAt.AddSeconds(-30),
+            ImageServedAt = state == AttemptState.ImageServed ? lastActivityAt : null,
             ImageShownAt = shown ? lastActivityAt.AddMilliseconds(-DisplayTimeMs) : null,
             ImageHiddenAt = shown ? lastActivityAt : null,
             Decision = state == AttemptState.Reasoning ? Decision.Shoot : null,
@@ -143,6 +144,14 @@ public class AttemptSweepTests
     {
         var stale = Now.AddMinutes(-30);
         var unreadable = await StoreAsync(AttemptState.ImageServed, stale);
+
+        await using (var database = PostgresDatabase.CreateContext())
+        {
+            await database.Attempts
+                .Where(a => a.Id == unreadable)
+                .ExecuteUpdateAsync(set => set.SetProperty(a => a.ImageServedAt, (DateTimeOffset?)null));
+        }
+
         var reading = await StoreAsync(AttemptState.Reading, stale);
 
         try
@@ -160,5 +169,15 @@ public class AttemptSweepTests
                 .Where(a => a.Id == unreadable)
                 .ExecuteDeleteAsync();
         }
+    }
+
+    [Test]
+    public async Task AnImageNeverReportedRenderedIsShownOnceItsGraceEnds()
+    {
+        var attemptId = await StoreAsync(AttemptState.ImageServed, Now.AddMinutes(-1));
+
+        await SweepAsync();
+
+        Assert.That((await StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.AwaitingReason));
     }
 }
