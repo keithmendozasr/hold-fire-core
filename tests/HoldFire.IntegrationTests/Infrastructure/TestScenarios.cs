@@ -13,22 +13,27 @@ public static class TestScenarios
     public static async Task<Scheduling> CreateAsync(
         DateOnly releaseDate,
         int displayTimeMs = 2500,
-        bool published = true)
+        bool published = true,
+        bool withVersion = true)
     {
         await using var database = PostgresDatabase.CreateContext();
 
         var scenario = new Scenario { Id = Guid.CreateVersion7(), Title = $"[Test] {releaseDate:O}", Published = published };
         var scheduling = new Scheduling { Id = Guid.CreateVersion7(), Scenario = scenario, ReleaseDate = releaseDate };
 
-        scenario.Versions.Add(new ScenarioVersion
+        if (withVersion)
         {
-            Id = Guid.CreateVersion7(),
-            Number = 1,
-            ContextText = "[Test] A person steps out between two parked vans.",
-            ImageKey = $"test-{Guid.NewGuid()}",
-            DisplayTimeMs = displayTimeMs,
-            CreatedAt = DateTimeOffset.UtcNow,
-        });
+            scenario.Versions.Add(new ScenarioVersion
+            {
+                Id = Guid.CreateVersion7(),
+                Number = 1,
+                ContextText = "[Test] A person steps out between two parked vans.",
+                ImageKey = $"test-{Guid.NewGuid()}",
+                DisplayTimeMs = displayTimeMs,
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+
         database.Schedulings.Add(scheduling);
         await database.SaveChangesAsync();
 
