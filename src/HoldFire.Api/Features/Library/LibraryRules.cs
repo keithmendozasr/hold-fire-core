@@ -45,10 +45,10 @@ public sealed record TraineeLibrary(
 /// <summary>Pure: the caller passes the stored data and the clock in.</summary>
 public static class LibraryRules
 {
-    /// <summary>Release dates and "today" are read in US Eastern time (UF3.3).</summary>
+    /// <summary>Fixed to Eastern so the release day turns over at the same moment for every trainee (UF3.3).</summary>
     public static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
 
-    /// <summary>An attempt in one of these states marks its scheduling done; an abandoned one does not (UF3.2).</summary>
+    /// <summary>Abandoned is left out on purpose: an abandoned attempt does not make its scheduling done (UF3.2).</summary>
     public static readonly AttemptState[] DoneStates =
     [
         AttemptState.Submitted,
@@ -58,8 +58,8 @@ public static class LibraryRules
     public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Eastern).DateTime);
 
     /// <summary>
-    /// A rerun is a new scheduling, so it becomes the current cycle from its release date. Ties on release date break
-    /// by scheduling ID so the choice is stable between requests (UF3.1 to UF3.5).
+    /// A rerun is a new scheduling, so it becomes the current cycle from its release date (UF3.5). Ties on release date
+    /// break by scheduling ID so the choice is stable between requests.
     /// </summary>
     public static TraineeLibrary Build(
         IEnumerable<ScheduledRelease> published,

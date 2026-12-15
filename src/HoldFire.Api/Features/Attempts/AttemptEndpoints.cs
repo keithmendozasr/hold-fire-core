@@ -305,8 +305,7 @@ public static class AttemptEndpoints
     }
 
     /// <summary>
-    /// The page was hidden, closed or navigated away from (6.1). Takes no body, so the browser can send it with
-    /// <c>navigator.sendBeacon</c> as the page goes away.
+    /// Takes no body, so the browser can send it with <c>navigator.sendBeacon</c> as the page goes away (PRD 0004 6.1).
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> LeftAsync(
         Guid id,
