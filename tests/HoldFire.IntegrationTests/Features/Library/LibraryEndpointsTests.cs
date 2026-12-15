@@ -149,4 +149,17 @@ public class LibraryEndpointsTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
+
+    [Test]
+    public async Task AListedSchedulingWithoutAVersionIsNotFound()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var versionless = await TestScenarios.CreateAsync(new DateOnly(2031, 6, 2), withVersion: false);
+
+        await TestScenarios.AddAttemptAsync(trainee.AccountId, current, AttemptState.Submitted);
+
+        using var response = await trainee.PostAsync($"/schedulings/{versionless.Id}/attempts");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
 }
