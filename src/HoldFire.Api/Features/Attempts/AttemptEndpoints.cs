@@ -50,6 +50,8 @@ public sealed record AttemptView(
 /// </summary>
 public static class AttemptEndpoints
 {
+    private const int MaxEvaluateTries = 3;
+
     public static IEndpointRouteBuilder MapAttemptEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints
@@ -62,6 +64,7 @@ public static class AttemptEndpoints
 
         attempts.MapGet("", GetAsync);
         attempts.MapPost("/ready", ReadyAsync);
+        attempts.MapPost("/rendered", RenderedAsync);
         attempts.MapPost("/call", CallAsync);
         attempts.MapPost("/reasoning", SubmitReasoningAsync);
         attempts.MapPost("/no-decision", SubmitNoDecisionAsync);
@@ -97,15 +100,11 @@ public static class AttemptEndpoints
         }
 
         var now = timeProvider.GetUtcNow();
-        var running = await database.Attempts
-            .Where(earlier => earlier.AccountId == accountId &&
-                earlier.SchedulingId == schedulingId &&
-                !AttemptRules.TerminalStates.Contains(earlier.State))
-            .ToListAsync(cancellationToken);
+        var running = await EvaluateRunningAsync(database, accountId, schedulingId, now, cancellationToken);
 
-        foreach (var earlier in running)
+        if (running is null)
         {
-            AttemptRules.Evaluate(earlier, now);
+            return Refused(AttemptRefusal.ConcurrentUpdate, null);
         }
 
         if (running.Any(earlier => !AttemptRules.IsTerminal(earlier.State)))
@@ -174,6 +173,45 @@ public static class AttemptEndpoints
             new StartedAttempt(attempt.Id, attempt.State, version.ContextText));
     }
 
+    /// <summary>
+    /// Saves what bringing the earlier attempts up to date changed before the new attempt is inserted: the insert would
+    /// otherwise race the update that frees the one-running-attempt index. Returns null when the saves keep losing a race.
+    /// </summary>
+    private static async Task<List<Attempt>?> EvaluateRunningAsync(
+        HoldFireDbContext database,
+        Guid accountId,
+        Guid schedulingId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        for (var tries = 1; tries <= MaxEvaluateTries; tries++)
+        {
+            var running = await database.Attempts
+                .Where(earlier => earlier.AccountId == accountId &&
+                    earlier.SchedulingId == schedulingId &&
+                    !AttemptRules.TerminalStates.Contains(earlier.State))
+                .ToListAsync(cancellationToken);
+
+            foreach (var earlier in running)
+            {
+                AttemptRules.Evaluate(earlier, now);
+            }
+
+            try
+            {
+                await database.SaveChangesAsync(cancellationToken);
+
+                return running;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                database.ChangeTracker.Clear();
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Reading an attempt is not activity, so it cannot keep an idle attempt alive.</summary>
     private static Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> GetAsync(
         Guid id,
@@ -201,19 +239,50 @@ public static class AttemptEndpoints
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
+        var token = "";
         var result = await AttemptStepRunner.RunOwnedAsync(
             database,
             httpContext.User,
             id,
-            attempt => AttemptRules.Ready(attempt, now),
+            attempt =>
+            {
+                var refusal = AttemptRules.Ready(attempt, now);
+
+                if (refusal is null)
+                {
+                    (token, var hash) = ImageTokens.Create();
+                    database.ImageGrants.Add(new ImageGrant { AttemptId = attempt.Id, TokenHash = hash, IssuedAt = now });
+                }
+
+                return refusal;
+            },
             cancellationToken);
 
         return result switch
         {
             { Attempt: null } => TypedResults.NotFound(),
             { Refusal: { } refusal } => Refused(refusal, result.Attempt),
-            _ => TypedResults.Ok(new ReadyResponse($"/attempts/{id}/image", result.Attempt.DisplayTimeMs)),
+            _ => TypedResults.Ok(new ReadyResponse(
+                AttemptImageEndpoints.ImageUrl(id, token),
+                result.Attempt.DisplayTimeMs)),
         };
+    }
+
+    private static Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> RenderedAsync(
+        Guid id,
+        HoldFireDbContext database,
+        TimeProvider timeProvider,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+
+        return RunAsync(
+            id,
+            database,
+            httpContext,
+            attempt => AttemptRules.ImageRendered(attempt, now),
+            cancellationToken);
     }
 
     private static async Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> CallAsync(
@@ -348,7 +417,7 @@ public static class AttemptEndpoints
 
     private static ProblemHttpResult Refused(
         AttemptRefusal refusal,
-        Attempt attempt)
+        Attempt? attempt)
     {
         var (status, title) = refusal switch
         {
@@ -372,7 +441,7 @@ public static class AttemptEndpoints
             extensions: new Dictionary<string, object?>
             {
                 ["code"] = refusal.ToString(),
-                ["state"] = attempt.State.ToString(),
+                ["state"] = attempt?.State.ToString(),
             });
     }
 

@@ -10,9 +10,9 @@ public sealed record AttemptStepResult(
     AttemptRefusal? Refusal);
 
 /// <summary>
-/// Changes that bringing the attempt up to date made are saved even when the step is refused, so a closed call window or an inactivity limit is stored on
-/// any request. A save that races another request (the xmin token) reloads the attempt and runs the step again on it,
-/// so the rules always decide on the stored state and two end states can never both be recorded. Once the retries run out the step is refused as a concurrent update.
+/// Bringing the attempt up to date is saved even when the step is refused, so a passed deadline is stored on any
+/// request. A save that loses a race (the xmin token) reloads the attempt and runs the step again, so the rules
+/// always decide on stored state and two end states are never both recorded.
 /// </summary>
 public static class AttemptStepRunner
 {
@@ -23,6 +23,24 @@ public static class AttemptStepRunner
         ClaimsPrincipal user,
         Guid attemptId,
         Func<Attempt, AttemptRefusal?> step,
+        CancellationToken cancellationToken) =>
+        RunOwnedAsync(
+            database,
+            user,
+            attemptId,
+            (attempt, _) => Task.FromResult(step(attempt)),
+            cancellationToken);
+
+    /// <summary>
+    /// As <see cref="RunOwnedAsync(HoldFireDbContext, ClaimsPrincipal, Guid, Func{Attempt, AttemptRefusal?}, CancellationToken)"/>,
+    /// for a step that reads more of the database. Anything it loads or changes is saved with the attempt, and is
+    /// loaded again if the step runs again.
+    /// </summary>
+    public static Task<AttemptStepResult> RunOwnedAsync(
+        HoldFireDbContext database,
+        ClaimsPrincipal user,
+        Guid attemptId,
+        Func<Attempt, CancellationToken, Task<AttemptRefusal?>> step,
         CancellationToken cancellationToken)
     {
         var accountId = user.GetAccountId();
@@ -35,10 +53,21 @@ public static class AttemptStepRunner
         return RunAsync(database, query, step, cancellationToken);
     }
 
-    public static async Task<AttemptStepResult> RunAsync(
+    public static Task<AttemptStepResult> RunAsync(
         HoldFireDbContext database,
         IQueryable<Attempt> query,
         Func<Attempt, AttemptRefusal?> step,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            query,
+            (attempt, _) => Task.FromResult(step(attempt)),
+            cancellationToken);
+
+    public static async Task<AttemptStepResult> RunAsync(
+        HoldFireDbContext database,
+        IQueryable<Attempt> query,
+        Func<Attempt, CancellationToken, Task<AttemptRefusal?>> step,
         CancellationToken cancellationToken)
     {
         for (var tries = 1; ; tries++)
@@ -50,7 +79,7 @@ public static class AttemptStepRunner
                 return new AttemptStepResult(null, null);
             }
 
-            var refusal = step(attempt);
+            var refusal = await step(attempt, cancellationToken);
 
             try
             {
