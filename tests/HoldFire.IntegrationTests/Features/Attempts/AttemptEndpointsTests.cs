@@ -353,6 +353,38 @@ public class AttemptEndpointsTests
     }
 
     [Test]
+    public async Task ACallWithANumericDecisionIsRefused(
+        [Values(99, 1, "99", "1")] object decision)
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            using var response = await trainee.PostAsync($"/attempts/{attemptId}/call", new { decision });
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await StoredAsync(attemptId)).Decision, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ANoDecisionWithANumericReasonIsRefused(
+        [Values(42, 1, "42", "1")] object reason)
+    {
+        var (trainee, attemptId) = await ImageHiddenAsync();
+
+        using (trainee)
+        {
+            factory.Clock.Advance(TimeSpan.FromSeconds(7));
+
+            using var response = await trainee.PostAsync($"/attempts/{attemptId}/no-decision", new { reason });
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await StoredAsync(attemptId)).NoDecisionReason, Is.Null);
+        }
+    }
+
+    [Test]
     public async Task ANoDecisionWithoutItsReasonIsRefused()
     {
         var (trainee, attemptId) = await ImageHiddenAsync();
