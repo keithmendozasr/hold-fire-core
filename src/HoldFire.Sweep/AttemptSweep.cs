@@ -25,12 +25,14 @@ public static class AttemptSweep
         CancellationToken cancellationToken)
     {
         var inactiveSince = now - AttemptRules.InactivityLimit;
-        var windowClosedBefore = now - AttemptRules.CallTime - AttemptRules.CallTolerance;
+
+        // Only a superset: the deadlines in the image states are left to Evaluate, so they have one home.
         var candidates = await database.Attempts
             .Where(attempt =>
                 !AttemptRules.TerminalStates.Contains(attempt.State) &&
                 (attempt.LastActivityAt <= inactiveSince ||
-                    (attempt.State == AttemptState.ImageShown && attempt.ImageHiddenAt < windowClosedBefore)))
+                    attempt.State == AttemptState.ImageServed ||
+                    attempt.State == AttemptState.ImageShown))
             .Select(attempt => attempt.Id)
             .ToListAsync(cancellationToken);
         var updated = 0;
