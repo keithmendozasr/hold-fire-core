@@ -3,6 +3,7 @@ using HoldFire.Api.Features.Attempts;
 using HoldFire.IntegrationTests.Infrastructure;
 using HoldFire.Sweep;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HoldFire.IntegrationTests.Features.Sweep;
 
@@ -55,7 +56,7 @@ public class AttemptSweepTests
     {
         await using var database = PostgresDatabase.CreateContext();
 
-        return await AttemptSweep.RunAsync(database, Now, CancellationToken.None);
+        return await AttemptSweep.RunAsync(database, Now, NullLogger.Instance, CancellationToken.None);
     }
 
     private static async Task<Attempt> StoredAsync(Guid attemptId)
@@ -134,6 +135,6 @@ public class AttemptSweepTests
 
         var second = await SweepAsync();
 
-        Assert.That(second, Is.EqualTo(new SweepResult(0, 0)));
+        Assert.That(second, Is.EqualTo(new SweepResult(0, 0, 0)));
     }
 }

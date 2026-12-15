@@ -24,13 +24,18 @@ internal static class SweepProgram
 
         var database = scope.ServiceProvider.GetRequiredService<HoldFireDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<SweepResult>>();
-        var result = await AttemptSweep.RunAsync(database, TimeProvider.System.GetUtcNow(), CancellationToken.None);
+        var result = await AttemptSweep.RunAsync(
+            database,
+            TimeProvider.System.GetUtcNow(),
+            logger,
+            CancellationToken.None);
 
         logger.LogInformation(
-            "Attempt sweep finished: {Updated} updated, {Skipped} skipped because a request changed them first.",
+            "Attempt sweep finished: {Updated} updated, {Skipped} skipped because a request changed them first, {Failed} failed.",
             result.Updated,
-            result.Skipped);
+            result.Skipped,
+            result.Failed);
 
-        return 0;
+        return result.Failed == 0 ? 0 : 1;
     }
 }
