@@ -51,17 +51,6 @@ public static class AttemptImageEndpoints
             return TypedResults.NotFound();
         }
 
-        var image = await mediaStore.OpenAsync(imageKey, cancellationToken);
-
-        if (image is null)
-        {
-            loggerFactory
-                .CreateLogger(typeof(AttemptImageEndpoints))
-                .LogError("The image for attempt {AttemptId} is missing from the media store.", id);
-
-            return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
-        }
-
         var now = timeProvider.GetUtcNow();
         var result = await AttemptStepRunner.RunOwnedAsync(
             database,
@@ -91,9 +80,18 @@ public static class AttemptImageEndpoints
 
         if (result is not { Attempt: not null, Refusal: null })
         {
-            await image.DisposeAsync();
-
             return TypedResults.NotFound();
+        }
+
+        var image = await mediaStore.OpenAsync(imageKey, cancellationToken);
+
+        if (image is null)
+        {
+            loggerFactory
+                .CreateLogger(typeof(AttemptImageEndpoints))
+                .LogError("The image for attempt {AttemptId} is missing from the media store.", id);
+
+            return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
 
         return TypedResults.Stream(image.Content, image.ContentType);

@@ -117,6 +117,37 @@ public class AttemptImageEndpointsTests
     }
 
     [Test]
+    public async Task ARefusedRequestIsNotFoundEvenWhenTheImageFileIsMissing()
+    {
+        using var trainee = await AcknowledgedTraineeAsync();
+        var (attemptId, imageUrl) = await ReadyAsync(trainee);
+
+        (await trainee.GetAsync(imageUrl)).Dispose();
+
+        await using (var database = PostgresDatabase.CreateContext())
+        {
+            await database.ScenarioVersions
+                .Where(version => version.Id == scheduling.Scenario.Versions[0].Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(version => version.ImageKey, "missing-image"));
+        }
+
+        try
+        {
+            using var again = await trainee.GetAsync(imageUrl);
+
+            Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        }
+        finally
+        {
+            await using var database = PostgresDatabase.CreateContext();
+
+            await database.ScenarioVersions
+                .Where(version => version.Id == scheduling.Scenario.Versions[0].Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(version => version.ImageKey, $"test-{Guid.NewGuid()}"));
+        }
+    }
+
+    [Test]
     public async Task TheImageIsRefusedAfterTheCallAndBeforeSubmit()
     {
         using var trainee = await AcknowledgedTraineeAsync();
