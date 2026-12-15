@@ -6,6 +6,8 @@ COPY global.json dotnet-tools.json Directory.Build.props Directory.Packages.prop
 RUN dotnet tool restore
 COPY src/HoldFire.Api/HoldFire.Api.csproj src/HoldFire.Api/
 RUN dotnet restore src/HoldFire.Api/HoldFire.Api.csproj
+COPY src/HoldFire.Sweep/HoldFire.Sweep.csproj src/HoldFire.Sweep/
+RUN dotnet restore src/HoldFire.Sweep/HoldFire.Sweep.csproj
 COPY src/ src/
 RUN dotnet publish src/HoldFire.Api/HoldFire.Api.csproj --configuration Release --no-restore --output /app
 
@@ -20,7 +22,7 @@ ENTRYPOINT ["./efbundle"]
 
 # Attempt sweep job (PRD 0004 6.1); the host runs it on a schedule.
 FROM build AS sweep-build
-RUN dotnet publish src/HoldFire.Sweep/HoldFire.Sweep.csproj --configuration Release --output /sweep
+RUN dotnet publish src/HoldFire.Sweep/HoldFire.Sweep.csproj --configuration Release --no-restore --output /sweep
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS sweep
 WORKDIR /sweep
