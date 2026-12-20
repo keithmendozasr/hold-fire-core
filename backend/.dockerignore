@@ -1,9 +1,5 @@
 **/bin/
 **/obj/
 **/TestResults/
-.git/
-.github/
-.claude/
-docs/
-site/
 tests/
+tools/

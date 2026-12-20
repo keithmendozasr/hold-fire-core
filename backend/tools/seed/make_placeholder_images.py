@@ -1,9 +1,9 @@
-"""Writes the dev sample scenarios' placeholder images to tools/seed/media.
+"""Writes the dev sample scenarios' placeholder images to backend/tools/seed/media.
 
 The images are flat shapes drawn here, not artwork, so they carry no third-party rights and ship under this repo's
 license. Real scenario images are uploaded through scenario authoring (PRD 0003). Standard library only:
 
-    python3 tools/seed/make_placeholder_images.py
+    python3 backend/tools/seed/make_placeholder_images.py
 """
 
 import pathlib
