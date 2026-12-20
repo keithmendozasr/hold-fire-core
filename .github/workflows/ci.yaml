@@ -46,10 +46,14 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      - name: Cache the Cypress binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+
       - name: Install
         run: npm ci
-        env:
-          CYPRESS_INSTALL_BINARY: "0"
 
       - name: Type check
         run: npm run typecheck
@@ -59,6 +63,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Component tests
+        run: npm run test:component
 
   compose-smoke:
     runs-on: ubuntu-latest
