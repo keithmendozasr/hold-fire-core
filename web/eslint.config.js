@@ -16,4 +16,11 @@ export default [
       sourceType: 'module',
     },
   },
+  {
+    // Cypress types custom commands only through its global namespace.
+    files: ['cypress/support/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
+    },
+  },
 ];
