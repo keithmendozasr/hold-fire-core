@@ -22,4 +22,14 @@ describe('ImageView', () =>
         onFailed={cy.stub().as('onFailed')} />,
       api);
   });
+
+  it('reports the image rendered to the attempt API when it loads', () =>
+  {
+    cy.get('img').should('be.visible');
+    cy.get('@rendered').should('not.have.been.called');
+
+    cy.get('img').trigger('load');
+
+    cy.get('@rendered').should('have.been.calledOnceWith', 'attempt-1');
+  });
 });
