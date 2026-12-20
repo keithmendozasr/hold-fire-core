@@ -2,6 +2,13 @@
 
 Core of Hold Fire, a web-based app for training shoot/no-shoot decisions.
 
+## Repository layout
+
+- `backend/`: the .NET backend: the API and the attempt sweep job (`src/`), their tests (`tests/`), the solution and SDK settings, the Dockerfile for the backend images, and the development seed data (`tools/seed/`). Run `dotnet` commands from here.
+- `site/`: the public landing page, deployed on its own to GitHub Pages.
+- `docs/`: product requirements (`prd/`) and architecture decisions (`adr/`).
+- `docker-compose.yaml`: the whole local stack, with no cloud account needed. Start it from the repository root with `docker compose up --build`.
+
 ## License
 
 SPDX-License-Identifier: BUSL-1.1
