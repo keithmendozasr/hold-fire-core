@@ -10,6 +10,8 @@ export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient
     startAttempt: cy.stub().as('startAttempt').resolves({ id: 'attempt-1', contextText: 'Context.' }),
     ready: cy.stub().as('ready').resolves({ imageUrl: '/attempts/attempt-1/image?t=token', displayTimeMs: 1500 }),
     rendered: cy.stub().as('rendered').resolves(),
+    call: cy.stub().as('call').resolves(),
+    submitNoDecision: cy.stub().as('submitNoDecision').resolves(),
     imageSrc: (imageUrl: string) => `/api${imageUrl}`,
     ...overrides,
   };

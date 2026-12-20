@@ -40,6 +40,17 @@ const startedAttemptSchema = z.object({
 
 export type StartedAttempt = z.infer<typeof startedAttemptSchema>;
 
+export type Decision = 'Shoot' | 'NoShoot';
+
+export type NoDecisionReason =
+  | 'SceneReading'
+  | 'CueInterpretation'
+  | 'Hesitation'
+  | 'FearOfError'
+  | 'Pace'
+  | 'Distraction'
+  | 'Other';
+
 const readySchema = z.object({
   imageUrl: z.string(),
   displayTimeMs: z.int().positive(),
@@ -114,6 +125,9 @@ export function createApiClient()
       requestParsed(startedAttemptSchema, 'POST', `/schedulings/${schedulingId}/attempts`),
     ready: (attemptId: string) => requestParsed(readySchema, 'POST', `/attempts/${attemptId}/ready`),
     rendered: (attemptId: string) => request('POST', `/attempts/${attemptId}/rendered`),
+    call: (attemptId: string, decision: Decision) => request('POST', `/attempts/${attemptId}/call`, { decision }),
+    submitNoDecision: (attemptId: string, reason: NoDecisionReason, otherText: string | null) =>
+      request('POST', `/attempts/${attemptId}/no-decision`, { reason, otherText }),
     imageSrc: (imageUrl: string) => `${apiBase}${imageUrl}`,
   };
 }
