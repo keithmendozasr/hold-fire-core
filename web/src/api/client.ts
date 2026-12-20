@@ -33,6 +33,18 @@ const librarySchema = z.object({
 
 export type TraineeLibrary = z.infer<typeof librarySchema>;
 
+const startedAttemptSchema = z.object({
+  id: z.guid(),
+  contextText: z.string(),
+});
+
+export type StartedAttempt = z.infer<typeof startedAttemptSchema>;
+
+const readySchema = z.object({
+  imageUrl: z.string(),
+  displayTimeMs: z.int().positive(),
+});
+
 export class ApiError extends Error
 {
   readonly status: number;
@@ -97,6 +109,12 @@ export function createApiClient()
   return {
     getLibrary: () => requestParsed(librarySchema, 'GET', '/library'),
     devSignIn: () => request('POST', '/dev/sign-in', {}),
+    acknowledgeDisclaimer: () => request('POST', '/me/disclaimer'),
+    startAttempt: (schedulingId: string) =>
+      requestParsed(startedAttemptSchema, 'POST', `/schedulings/${schedulingId}/attempts`),
+    ready: (attemptId: string) => requestParsed(readySchema, 'POST', `/attempts/${attemptId}/ready`),
+    rendered: (attemptId: string) => request('POST', `/attempts/${attemptId}/rendered`),
+    imageSrc: (imageUrl: string) => `${apiBase}${imageUrl}`,
   };
 }
 
