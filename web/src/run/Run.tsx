@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
+import { ApiError, type Decision, type StartedAttempt } from '../api/client.ts';
 import { useApi } from '../api/ApiContext.ts';
-import type { Decision, StartedAttempt } from '../api/client.ts';
 import CallScreen from './CallScreen.tsx';
 import ImageView from './ImageView.tsx';
+import Reasoning from './Reasoning.tsx';
 
 type Step =
   | { name: 'reading' }
@@ -28,6 +29,24 @@ export default function Run({ attempt, onExit }: RunProps)
   const fail = useCallback((failure: unknown) => setStep({ name: 'ended', message: messageOf(failure) }), []);
   const hideImage = useCallback(() => setStep({ name: 'call' }), []);
   const finish = useCallback(() => setStep({ name: 'done' }), []);
+
+  async function submitReasoning(reasoning: string)
+  {
+    try
+    {
+      await api.submitReasoning(attempt.id, reasoning);
+      finish();
+    }
+    catch (failure)
+    {
+      if (failure instanceof ApiError && failure.status === 400)
+      {
+        throw failure;
+      }
+
+      fail(failure);
+    }
+  }
 
   async function ready()
   {
@@ -77,6 +96,9 @@ export default function Run({ attempt, onExit }: RunProps)
           onNoDecision={finish}
           onFailed={fail} />
       );
+
+    case 'reasoning':
+      return <Reasoning decision={step.decision} onSubmit={submitReasoning} />;
 
     case 'done':
       return (
