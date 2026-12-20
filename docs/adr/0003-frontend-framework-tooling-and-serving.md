@@ -1,6 +1,6 @@
 # ADR-0003: Frontend framework, tooling and serving
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Date:** 2026-12-20
 - **Deciders:** Keith Mendoza (product owner and code owner)
 - **Related PRDs:** PRD-0001, PRD-0004, PRD-0005
