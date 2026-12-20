@@ -115,6 +115,15 @@ async function requestParsed<Schema extends z.ZodType>(
   return parsed.data;
 }
 
+// A beacon outlives the page; keepalive fetch is the fallback when the browser refuses to queue one.
+function reportLeft(url: string)
+{
+  if (!navigator.sendBeacon(url))
+  {
+    fetch(url, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {});
+  }
+}
+
 export function createApiClient()
 {
   return {
@@ -128,6 +137,10 @@ export function createApiClient()
     call: (attemptId: string, decision: Decision) => request('POST', `/attempts/${attemptId}/call`, { decision }),
     submitNoDecision: (attemptId: string, reason: NoDecisionReason, otherText: string | null) =>
       request('POST', `/attempts/${attemptId}/no-decision`, { reason, otherText }),
+    submitReasoning: (attemptId: string, reasoning: string) =>
+      request('POST', `/attempts/${attemptId}/reasoning`, { reasoning }),
+    activity: (attemptId: string) => request('POST', `/attempts/${attemptId}/activity`),
+    left: (attemptId: string) => reportLeft(`${apiBase}/attempts/${attemptId}/left`),
     imageSrc: (imageUrl: string) => `${apiBase}${imageUrl}`,
   };
 }
