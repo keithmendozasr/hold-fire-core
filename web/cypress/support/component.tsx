@@ -11,9 +11,12 @@ declare global
   {
     interface Chainable
     {
+      mount: typeof mount;
       mountWithApi(element: ReactNode, api: ApiClient): ReturnType<typeof mount>;
     }
   }
 }
+
+Cypress.Commands.add('mount', mount);
 
 Cypress.Commands.add('mountWithApi', (element: ReactNode, api: ApiClient) => mount(<ApiContext value={api}>{element}</ApiContext>));
