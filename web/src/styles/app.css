@@ -14,3 +14,17 @@ main { padding: 2rem 0 3rem; }
 h1, h2 { font-family: var(--display); font-weight: 700; text-transform: uppercase; text-wrap: balance; }
 h1 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1; margin: 0 0 1rem; letter-spacing: .01em; }
 h2 { font-size: 1.5rem; line-height: 1.1; letter-spacing: .02em; margin: 0 0 .6rem; }
+p { margin: 0 0 1rem; }
+section + section { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.muted { color: var(--muted); }
+.error { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--steel); border-radius: .5rem; padding: .75rem 1rem; }
+.button { display: inline-block; padding: .75rem 1.2rem; border-radius: .5rem; font: 600 1rem/1.2 var(--body); cursor: pointer; border: 1px solid var(--steel); background: transparent; color: var(--text); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.button:disabled { cursor: not-allowed; opacity: .55; }
+.button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+ul.scenarios, ul.schedulings { list-style: none; padding: 0; margin: 0; }
+ul.scenarios > li { padding: .9rem 0; border-bottom: 1px solid var(--line); }
+ul.scenarios .title { font-weight: 600; }
+ul.schedulings > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .4rem; }
+.done { font-family: var(--mono); font-size: .8rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: .1rem .6rem; }
+footer.app { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--subtle); font-size: .9rem; }
