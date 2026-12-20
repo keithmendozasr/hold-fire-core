@@ -4,6 +4,8 @@ import { useApi } from '../api/ApiContext.ts';
 import CallScreen from './CallScreen.tsx';
 import ImageView from './ImageView.tsx';
 import Reasoning from './Reasoning.tsx';
+import { useActivityPings } from './useActivityPings.ts';
+import { useLeaveReporting } from './useLeaveReporting.ts';
 
 type Step =
   | { name: 'reading' }
@@ -12,6 +14,9 @@ type Step =
   | { name: 'reasoning'; decision: Decision }
   | { name: 'done' }
   | { name: 'ended'; message: string };
+
+const finishedSteps = new Set<Step['name']>(['done', 'ended']);
+const activeSteps = new Set<Step['name']>(['reading', 'reasoning']);
 
 const messageOf = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
@@ -29,6 +34,10 @@ export default function Run({ attempt, onExit }: RunProps)
   const fail = useCallback((failure: unknown) => setStep({ name: 'ended', message: messageOf(failure) }), []);
   const hideImage = useCallback(() => setStep({ name: 'call' }), []);
   const finish = useCallback(() => setStep({ name: 'done' }), []);
+  const left = useCallback(() => setStep({ name: 'ended', message: 'You left the page, so this attempt has ended.' }), []);
+
+  useLeaveReporting(attempt.id, !finishedSteps.has(step.name), left);
+  useActivityPings(attempt.id, activeSteps.has(step.name), fail);
 
   async function submitReasoning(reasoning: string)
   {
