@@ -45,4 +45,28 @@ describe('CallScreen', () =>
     cy.contains('label', 'Other').click();
     cy.get('textarea').should('be.visible');
   });
+
+  it('submits a picked reason as the no-decision, with no reasoning step', () =>
+  {
+    runOut();
+    cy.contains('label', 'I ran out of time while still thinking it through.').click();
+
+    cy.contains('button', 'Submit').click();
+
+    cy.get('@submitNoDecision').should('have.been.calledOnceWith', 'attempt-1', 'Pace', null);
+    cy.get('@onNoDecision').should('have.been.calledOnceWith', 'Pace');
+    cy.get('@onCalled').should('not.have.been.called');
+  });
+
+  it('submits Other with its text', () =>
+  {
+    runOut();
+    cy.contains('label', 'Other').click();
+    cy.get('textarea').type('The light changed and I lost track.');
+
+    cy.contains('button', 'Submit').click();
+
+    cy.get('@submitNoDecision').should('have.been.calledOnceWith', 'attempt-1', 'Other', 'The light changed and I lost track.');
+    cy.get('@onNoDecision').should('have.been.calledOnceWith', 'Other');
+  });
 });
