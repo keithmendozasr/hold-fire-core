@@ -28,3 +28,7 @@ ul.scenarios .title { font-weight: 600; }
 ul.schedulings > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .4rem; }
 .done { font-family: var(--mono); font-size: .8rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: .1rem .6rem; }
 footer.app { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--subtle); font-size: .9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.context-text { white-space: pre-wrap; font-size: 1.15rem; }
+.image-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--bg); }
+.image-overlay img { width: 80vw; height: 80dvh; object-fit: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
