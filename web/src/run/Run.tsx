@@ -1,12 +1,15 @@
 import { useCallback, useState } from 'react';
 import { useApi } from '../api/ApiContext.ts';
-import type { StartedAttempt } from '../api/client.ts';
+import type { Decision, StartedAttempt } from '../api/client.ts';
+import CallScreen from './CallScreen.tsx';
 import ImageView from './ImageView.tsx';
 
 type Step =
   | { name: 'reading' }
   | { name: 'image'; imageUrl: string; displayTimeMs: number }
   | { name: 'call' }
+  | { name: 'reasoning'; decision: Decision }
+  | { name: 'done' }
   | { name: 'ended'; message: string };
 
 const messageOf = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
@@ -24,6 +27,7 @@ export default function Run({ attempt, onExit }: RunProps)
 
   const fail = useCallback((failure: unknown) => setStep({ name: 'ended', message: messageOf(failure) }), []);
   const hideImage = useCallback(() => setStep({ name: 'call' }), []);
+  const finish = useCallback(() => setStep({ name: 'done' }), []);
 
   async function ready()
   {
@@ -63,6 +67,24 @@ export default function Run({ attempt, onExit }: RunProps)
           displayTimeMs={step.displayTimeMs}
           onHidden={hideImage}
           onFailed={fail} />
+      );
+
+    case 'call':
+      return (
+        <CallScreen
+          attemptId={attempt.id}
+          onCalled={(decision) => setStep({ name: 'reasoning', decision })}
+          onNoDecision={finish}
+          onFailed={fail} />
+      );
+
+    case 'done':
+      return (
+        <section>
+          <h1>Submitted</h1>
+          <p>Your attempt is recorded.</p>
+          <button type="button" className="button" onClick={onExit}>Back to the library</button>
+        </section>
       );
 
     case 'ended':

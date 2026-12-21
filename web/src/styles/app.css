@@ -33,3 +33,17 @@ footer.app { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color:
 .image-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--bg); }
 .image-overlay img { width: 80vw; height: 80dvh; object-fit: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .image-overlay img.loading { visibility: hidden; }
+.call { text-align: center; }
+.countdown { font-family: var(--mono); font-weight: 500; font-size: 4rem; line-height: 1; margin: 1rem 0 2rem; }
+.call-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.call-button { min-height: 5rem; font-size: 1.3rem; }
+fieldset.reasons { border: 0; padding: 0; margin: 0 0 1.25rem; }
+fieldset.reasons legend { font-weight: 600; margin-bottom: .5rem; }
+label.reason { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+label.reason input { margin-top: .35rem; }
+.field { margin: 0 0 1.25rem; }
+.field label { display: block; font-weight: 600; margin-bottom: .4rem; }
+.field textarea { width: 100%; padding: .6rem .75rem; border-radius: .5rem; border: 1px solid var(--steel); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+.field textarea:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.field textarea[aria-invalid="true"] { border-left-width: 4px; }
+.field-message { margin: .4rem 0 0; color: var(--muted); font-size: .95rem; }
