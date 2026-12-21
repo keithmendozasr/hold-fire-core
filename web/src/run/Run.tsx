@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ApiError, type Decision, type StartedAttempt } from '../api/client.ts';
 import { useApi } from '../api/ApiContext.ts';
 import CallScreen from './CallScreen.tsx';
@@ -31,10 +31,35 @@ export default function Run({ attempt, onExit }: RunProps)
   const [step, setStep] = useState<Step>({ name: 'reading' });
   const [busy, setBusy] = useState(false);
 
-  const fail = useCallback((failure: unknown) => setStep({ name: 'ended', message: messageOf(failure) }), []);
+  const closed = useRef(false);
+
+  // Without the report the attempt stays running, and restarting the scenario is refused until the inactivity limit.
+  const fail = useCallback((failure: unknown) =>
+  {
+    const serverEndedIt = failure instanceof ApiError && failure.code === 'AttemptEnded';
+
+    if (!closed.current && !serverEndedIt)
+    {
+      api.left(attempt.id);
+    }
+
+    closed.current = true;
+    setStep({ name: 'ended', message: messageOf(failure) });
+  }, [api, attempt.id]);
+
   const hideImage = useCallback(() => setStep({ name: 'call' }), []);
-  const finish = useCallback(() => setStep({ name: 'done' }), []);
-  const left = useCallback(() => setStep({ name: 'ended', message: 'You left the page, so this attempt has ended.' }), []);
+
+  const finish = useCallback(() =>
+  {
+    closed.current = true;
+    setStep({ name: 'done' });
+  }, []);
+
+  const left = useCallback(() =>
+  {
+    closed.current = true;
+    setStep({ name: 'ended', message: 'You left the page, so this attempt has ended.' });
+  }, []);
 
   useLeaveReporting(attempt.id, !finishedSteps.has(step.name), left);
   useActivityPings(attempt.id, activeSteps.has(step.name), fail);
