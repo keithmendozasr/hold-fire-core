@@ -23,13 +23,14 @@ describe('ImageView', () =>
       api);
   });
 
-  it('reports the image rendered to the attempt API when it loads', () =>
+  it('shows the image and reports it rendered to the attempt API only once it loads', () =>
   {
-    cy.get('img').should('be.visible');
+    cy.get('img').should('not.be.visible');
     cy.get('@rendered').should('not.have.been.called');
 
-    cy.get('img').trigger('load');
+    cy.get('img').trigger('load', { force: true });
 
+    cy.get('img').should('be.visible');
     cy.get('@rendered').should('have.been.calledOnceWith', 'attempt-1');
   });
 });

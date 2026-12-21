@@ -32,3 +32,4 @@ footer.app { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color:
 .context-text { white-space: pre-wrap; font-size: 1.15rem; }
 .image-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--bg); }
 .image-overlay img { width: 80vw; height: 80dvh; object-fit: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.image-overlay img.loading { visibility: hidden; }

@@ -11,6 +11,7 @@ type ImageViewProps = {
 
 /**
  * The display time runs from the render report, not from Ready, so a slow download does not use it up (PRD 0004 2.1).
+ * The image stays hidden until it has loaded, so a slow connection cannot paint it bit by bit before the timer starts.
  * The server keeps its own clock; this timer only decides when the page stops showing the image.
  */
 export default function ImageView({ attemptId, imageUrl, displayTimeMs, onHidden, onFailed }: ImageViewProps)
@@ -47,6 +48,7 @@ export default function ImageView({ attemptId, imageUrl, displayTimeMs, onHidden
     <div className="image-overlay">
       <img
         src={api.imageSrc(imageUrl)}
+        className={renderedAt === null ? 'loading' : undefined}
         alt="The scenario scene"
         draggable={false}
         onLoad={handleLoad}
