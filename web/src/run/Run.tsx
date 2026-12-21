@@ -1,0 +1,80 @@
+import { useCallback, useState } from 'react';
+import { useApi } from '../api/ApiContext.ts';
+import type { StartedAttempt } from '../api/client.ts';
+import ImageView from './ImageView.tsx';
+
+type Step =
+  | { name: 'reading' }
+  | { name: 'image'; imageUrl: string; displayTimeMs: number }
+  | { name: 'call' }
+  | { name: 'ended'; message: string };
+
+const messageOf = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
+
+type RunProps = {
+  attempt: StartedAttempt;
+  onExit: () => void;
+};
+
+export default function Run({ attempt, onExit }: RunProps)
+{
+  const api = useApi();
+  const [step, setStep] = useState<Step>({ name: 'reading' });
+  const [busy, setBusy] = useState(false);
+
+  const fail = useCallback((failure: unknown) => setStep({ name: 'ended', message: messageOf(failure) }), []);
+  const hideImage = useCallback(() => setStep({ name: 'call' }), []);
+
+  async function ready()
+  {
+    setBusy(true);
+
+    try
+    {
+      const { imageUrl, displayTimeMs } = await api.ready(attempt.id);
+
+      setStep({ name: 'image', imageUrl, displayTimeMs });
+    }
+    catch (failure)
+    {
+      fail(failure);
+    }
+  }
+
+  switch (step.name)
+  {
+    case 'reading':
+      return (
+        <section>
+          <h1>The situation</h1>
+          <p className="context-text">{attempt.contextText}</p>
+          <p className="muted">When you tap Ready, the scene is shown once, briefly. Then you have 5 seconds to make your call.</p>
+          <button type="button" className="button primary" onClick={ready} disabled={busy}>
+            Ready
+          </button>
+        </section>
+      );
+
+    case 'image':
+      return (
+        <ImageView
+          attemptId={attempt.id}
+          imageUrl={step.imageUrl}
+          displayTimeMs={step.displayTimeMs}
+          onHidden={hideImage}
+          onFailed={fail} />
+      );
+
+    case 'ended':
+      return (
+        <section>
+          <h1>This attempt has ended</h1>
+          <p role="alert">{step.message}</p>
+          <button type="button" className="button" onClick={onExit}>Back to the library</button>
+        </section>
+      );
+
+    default:
+      return null;
+  }
+}
