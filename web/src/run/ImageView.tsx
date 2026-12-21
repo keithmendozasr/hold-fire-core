@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../api/ApiContext.ts';
+import { ApiError } from '../api/client.ts';
 
 type ImageViewProps = {
   attemptId: string;
@@ -8,6 +9,12 @@ type ImageViewProps = {
   onHidden: () => void;
   onFailed: (failure: unknown) => void;
 };
+
+// The server refuses a render report that arrives after the render grace as a conflict.
+const lateRenderToPlainMessage = (failure: unknown) =>
+  failure instanceof ApiError && failure.status === 409
+    ? new Error('The scene took too long to load on this connection, so this attempt has ended.')
+    : failure;
 
 /**
  * The display time runs from the render report, not from Ready, so a slow download does not use it up (PRD 0004 2.1).
@@ -29,7 +36,7 @@ export default function ImageView({ attemptId, imageUrl, displayTimeMs, onHidden
 
     reported.current = true;
     setRenderedAt(performance.now());
-    api.rendered(attemptId).catch(onFailed);
+    api.rendered(attemptId).catch((failure: unknown) => onFailed(lateRenderToPlainMessage(failure)));
   }
 
   useEffect(() =>

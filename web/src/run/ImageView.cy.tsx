@@ -1,5 +1,5 @@
 import { fakeApi } from '../../cypress/support/fakeApi.ts';
-import type { ApiClient } from '../api/client.ts';
+import { ApiError, type ApiClient } from '../api/client.ts';
 import ImageView from './ImageView.tsx';
 
 describe('ImageView', () =>
@@ -32,5 +32,17 @@ describe('ImageView', () =>
 
     cy.get('img').should('be.visible');
     cy.get('@rendered').should('have.been.calledOnceWith', 'attempt-1');
+  });
+
+  it('ends the attempt with a plain message when the render report arrives too late', () =>
+  {
+    cy.get<sinon.SinonStub>('@rendered')
+      .then((rendered) => rendered.rejects(new ApiError(409, { code: 'OutOfOrder' })));
+
+    cy.get('img').trigger('load', { force: true });
+
+    cy.get('@onFailed').should(
+      'have.been.calledOnceWith',
+      Cypress.sinon.match.has('message', 'The scene took too long to load on this connection, so this attempt has ended.'));
   });
 });
