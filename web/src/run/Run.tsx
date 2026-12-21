@@ -1,8 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { ApiError, type Decision, type StartedAttempt } from '../api/client.ts';
 import { useApi } from '../api/ApiContext.ts';
-import type { Decision, StartedAttempt } from '../api/client.ts';
 import CallScreen from './CallScreen.tsx';
 import ImageView from './ImageView.tsx';
+import Reasoning from './Reasoning.tsx';
+import { useActivityPings } from './useActivityPings.ts';
+import { useLeaveReporting } from './useLeaveReporting.ts';
 
 type Step =
   | { name: 'reading' }
@@ -11,6 +14,9 @@ type Step =
   | { name: 'reasoning'; decision: Decision }
   | { name: 'done' }
   | { name: 'ended'; message: string };
+
+const finishedSteps = new Set<Step['name']>(['done', 'ended']);
+const activeSteps = new Set<Step['name']>(['reading', 'reasoning']);
 
 const messageOf = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
@@ -25,9 +31,56 @@ export default function Run({ attempt, onExit }: RunProps)
   const [step, setStep] = useState<Step>({ name: 'reading' });
   const [busy, setBusy] = useState(false);
 
-  const fail = useCallback((failure: unknown) => setStep({ name: 'ended', message: messageOf(failure) }), []);
+  const closed = useRef(false);
+
+  // Without the report the attempt stays running, and restarting the scenario is refused until the inactivity limit.
+  const fail = useCallback((failure: unknown) =>
+  {
+    const serverEndedIt = failure instanceof ApiError && failure.code === 'AttemptEnded';
+
+    if (!closed.current && !serverEndedIt)
+    {
+      api.left(attempt.id);
+    }
+
+    closed.current = true;
+    setStep({ name: 'ended', message: messageOf(failure) });
+  }, [api, attempt.id]);
+
   const hideImage = useCallback(() => setStep({ name: 'call' }), []);
-  const finish = useCallback(() => setStep({ name: 'done' }), []);
+
+  const finish = useCallback(() =>
+  {
+    closed.current = true;
+    setStep({ name: 'done' });
+  }, []);
+
+  const left = useCallback(() =>
+  {
+    closed.current = true;
+    setStep({ name: 'ended', message: 'You left the page, so this attempt has ended.' });
+  }, []);
+
+  useLeaveReporting(attempt.id, !finishedSteps.has(step.name), left);
+  useActivityPings(attempt.id, activeSteps.has(step.name), fail);
+
+  async function submitReasoning(reasoning: string)
+  {
+    try
+    {
+      await api.submitReasoning(attempt.id, reasoning);
+      finish();
+    }
+    catch (failure)
+    {
+      if (failure instanceof ApiError && failure.status === 400)
+      {
+        throw failure;
+      }
+
+      fail(failure);
+    }
+  }
 
   async function ready()
   {
@@ -77,6 +130,9 @@ export default function Run({ attempt, onExit }: RunProps)
           onNoDecision={finish}
           onFailed={fail} />
       );
+
+    case 'reasoning':
+      return <Reasoning decision={step.decision} onSubmit={submitReasoning} />;
 
     case 'done':
       return (
