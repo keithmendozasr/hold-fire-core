@@ -58,6 +58,21 @@ services:
       seed:
         condition: service_completed_successfully
 
+  # The browser's entry point: the app, with the API proxied under /api/ (ADR 0003).
+  web:
+    build:
+      context: ./web
+    ports:
+      - "8081:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      api:
+        condition: service_started
+
   # Run on demand locally: docker compose run --rm sweep
   sweep:
     build:

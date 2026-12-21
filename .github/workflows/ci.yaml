@@ -28,6 +28,38 @@ jobs:
       - name: Test
         run: dotnet test
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+        env:
+          CYPRESS_INSTALL_BINARY: "0"
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
   compose-smoke:
     runs-on: ubuntu-latest
     steps:
@@ -42,12 +74,17 @@ jobs:
       - name: Check readiness
         run: curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
 
+      - name: Check the web app and its API proxy
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:8081/
+          curl --fail --silent --show-error --output /dev/null http://localhost:8081/api/health/ready
+
       - name: Run the attempt sweep once
         run: docker compose run --rm sweep
 
       - name: Show API logs
         if: always()
-        run: docker compose logs api
+        run: docker compose logs api web
 
       - name: Stop the compose stack
         if: always()
