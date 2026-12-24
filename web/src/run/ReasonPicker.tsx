@@ -34,6 +34,7 @@ export default function ReasonPicker({ onSubmit }: ReasonPickerProps)
   const [reason, setReason] = useState<NoDecisionReason | null>(null);
   const [otherText, setOtherText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const otherTextId = useId();
   const problemId = useId();
 
@@ -49,13 +50,15 @@ export default function ReasonPicker({ onSubmit }: ReasonPickerProps)
     }
 
     setBusy(true);
+    setError(null);
 
     try
     {
       await onSubmit(reason, reason === 'Other' ? otherText : null);
     }
-    finally
+    catch (failure)
     {
+      setError(failure instanceof Error ? failure.message : String(failure));
       setBusy(false);
     }
   }
@@ -95,6 +98,7 @@ export default function ReasonPicker({ onSubmit }: ReasonPickerProps)
       <button type="submit" className="button primary" disabled={reason === null || problem !== null || busy}>
         Submit
       </button>
+      {error && <p role="alert" className="error">{error}</p>}
     </form>
   );
 }
