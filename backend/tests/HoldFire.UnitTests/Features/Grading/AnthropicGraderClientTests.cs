@@ -71,4 +71,38 @@ public class AnthropicGraderClientTests
             return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
     }
+
+    [Test]
+    public async Task TheAnswerIsSentApartFromTheCachedInstructionsAndScenario()
+    {
+        var (_, connection) = await SendAsync(HttpStatusCode.OK, Message("end_turn"));
+        var sent = connection.Requests.Single();
+        var system = sent.GetProperty("system")[0];
+        var messages = sent.GetProperty("messages");
+        var scenario = messages[0].GetProperty("content")[0];
+
+        Assert.That(system.GetProperty("text").GetString(), Is.EqualTo("INSTRUCTIONS"));
+        Assert.That(system.TryGetProperty("cache_control", out _), Is.True);
+        Assert.That(scenario.GetProperty("text").GetString(), Is.EqualTo("SCENARIO"));
+        Assert.That(scenario.TryGetProperty("cache_control", out _), Is.True);
+        Assert.That(messages.GetArrayLength(), Is.EqualTo(2));
+        Assert.That(messages[1].GetProperty("role").GetString(), Is.EqualTo("user"));
+        Assert.That(messages[1].GetProperty("content").GetString(), Is.EqualTo("ANSWER"));
+    }
+
+    [Test]
+    public async Task TheModelEffortAndSchemaAreSent()
+    {
+        var (_, connection) = await SendAsync(HttpStatusCode.OK, Message("end_turn"));
+        var sent = connection.Requests.Single();
+        var output = sent.GetProperty("output_config");
+
+        Assert.That(sent.GetProperty("model").GetString(), Is.EqualTo("claude-sonnet-5-6"));
+        Assert.That(output.GetProperty("effort").GetString(), Is.EqualTo("medium"));
+        Assert.That(
+            JsonElement.DeepEquals(
+                output.GetProperty("format").GetProperty("schema"),
+                JsonSerializer.Deserialize<JsonElement>(Request.OutputSchema)),
+            Is.True);
+    }
 }
