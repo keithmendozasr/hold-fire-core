@@ -11,7 +11,7 @@ INSERT INTO scenarios (id, title, published) VALUES
     ('0b7c1d6e-0000-4000-8000-000000000005', '[Dev sample] Strip mall at dusk B', true)
 ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;
 
-INSERT INTO scenario_versions (id, scenario_id, number, context_text, image_key, display_time_ms, created_at) VALUES
+INSERT INTO scenario_versions (id, scenario_id, number, context_text, image_key, display_time_ms, correct_decision, created_at) VALUES
     (
         '0b7c1d6e-0000-4000-8000-000000000104',
         '0b7c1d6e-0000-4000-8000-000000000004',
@@ -19,6 +19,7 @@ INSERT INTO scenario_versions (id, scenario_id, number, context_text, image_key,
         '[Dev sample] It is dusk and you are crossing the parking lot of a mostly empty strip mall toward your car. A man in a gray hooded sweatshirt with a backpack has been standing near the boarded-up storefronts, watching you. As you reach for your keys, he starts toward you.',
         'e5282804-knife-still',
         3000,
+        'Shoot',
         '2026-12-19T00:00:00Z'
     ),
     (
@@ -28,9 +29,10 @@ INSERT INTO scenario_versions (id, scenario_id, number, context_text, image_key,
         '[Dev sample] It is dusk and you are crossing the parking lot of a mostly empty strip mall toward your car. A man in a gray hooded sweatshirt with a backpack has been standing near the boarded-up storefronts, watching you. As you reach for your keys, he starts toward you.',
         'd9cbb5ea-rolled-paper-still',
         3000,
+        'NoShoot',
         '2026-12-19T00:00:00Z'
     )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET correct_decision = EXCLUDED.correct_decision;
 
 -- Scenario 5 releases on 2026-12-19 and scenario 4 on 2026-12-20, so 4 is current from then (PRD 0004 UF3.3). 4 and 5 share a context and differ only in the image.
 INSERT INTO schedulings (id, scenario_id, release_date) VALUES
