@@ -120,4 +120,27 @@ public class GradingRulesTests
 
         Assert.That(attempt.GradingStatus, Is.EqualTo(expected));
     }
+
+    [Test]
+    public void AnEarlierRunIsNotCurrentOnceAnotherBegins()
+    {
+        var attempt = Submitted();
+        var first = Begin(attempt, GradingTrigger.Submit);
+        var second = Begin(attempt, GradingTrigger.Scheduled);
+
+        Assert.That(GradingRules.IsCurrentRun(attempt, first.Id), Is.False);
+        Assert.That(GradingRules.IsCurrentRun(attempt, second.Id), Is.True);
+    }
+
+    [Test]
+    public void AFinishedRunIsNoLongerCurrent()
+    {
+        var attempt = Submitted();
+        var run = Begin(attempt, GradingTrigger.Submit);
+
+        Finish(attempt, null);
+
+        Assert.That(attempt.GradingStatus, Is.EqualTo(GradingStatus.NotGraded));
+        Assert.That(GradingRules.IsCurrentRun(attempt, run.Id), Is.False);
+    }
 }
