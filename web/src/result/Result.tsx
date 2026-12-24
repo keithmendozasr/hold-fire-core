@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { ApiError, outcomeUnknown, type AttemptResult } from '../api/client.ts';
+import { useApi } from '../api/ApiContext.ts';
+import { disclaimerText } from '../disclaimer.ts';
+import GradingWait from './GradingWait.tsx';
+import ResultView from './ResultView.tsx';
+import ScreenHeading from './ScreenHeading.tsx';
+import { useResultPolling } from './useResultPolling.ts';
+
+const retryRefusals: Partial<Record<string, string>> = {
+  GradingNotRetryable: 'This attempt is already graded, or is being graded now.',
+  GradingRetryLimitReached: 'You have used today\'s grading retries for this attempt.',
+};
+
+type ResultProps = {
+  attemptId: string;
+  waitingSince: number;
+
+  /** The attempt was never submitted, or is not this trainee's. */
+  onMissing: () => void;
+  onSignedOut: () => void;
+
+  /** Settled is false while the trainee may still want to come back to the attempt: it is pending, or can be graded later. */
+  onExit: (settled: boolean) => void;
+};
+
+export default function Result({ attemptId, waitingSince, onMissing, onSignedOut, onExit }: ResultProps)
+{
+  const api = useApi();
+  const [result, setResult] = useState<AttemptResult | null>(null);
+  const [since, setSince] = useState(waitingSince);
+  const [retrying, setRetrying] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const waiting = retrying || result === null || result.gradingStatus === 'Pending';
+
+  function handleFailure(failure: unknown)
+  {
+    if (failure instanceof ApiError && failure.status === 401)
+    {
+      onSignedOut();
+    }
+    else if (failure instanceof ApiError && failure.status === 404)
+    {
+      onMissing();
+    }
+    else
+    {
+      setError('Your result could not be loaded.');
+    }
+  }
+
+  useResultPolling({
+    attemptId,
+    active: waiting && !retrying && error === null,
+    since,
+    onResult: setResult,
+    onFailed: handleFailure,
+  });
+
+  async function retry()
+  {
+    setSince(Date.now());
+    setNotice(null);
+    setRetrying(true);
+
+    try
+    {
+      setResult(await api.retryGrading(attemptId));
+    }
+    catch (failure)
+    {
+      const refusal = failure instanceof ApiError && failure.code !== null ? retryRefusals[failure.code] : undefined;
+
+      if (refusal === undefined && !outcomeUnknown(failure))
+      {
+        handleFailure(failure);
+      }
+
+      // What this page last knew may be out of date, so polling fetches it again.
+      setNotice(refusal ?? null);
+      setResult(null);
+    }
+    finally
+    {
+      setRetrying(false);
+    }
+  }
+
+  function screen()
+  {
+    if (error !== null)
+    {
+      return (
+        <section>
+          <ScreenHeading>Something went wrong</ScreenHeading>
+          <p role="alert" className="error">{error}</p>
+          <button type="button" className="button" onClick={() => onExit(true)}>Back to the library</button>
+        </section>
+      );
+    }
+
+    if (waiting)
+    {
+      return <GradingWait key={since} since={since} onLeave={() => onExit(false)} />;
+    }
+
+    return (
+      <ResultView
+        result={result}
+        onRetry={retry}
+        onExit={() => onExit(result.gradingStatus !== 'NotGraded')} />
+    );
+  }
+
+  return (
+    <>
+      {notice && <p role="alert" className="error">{notice}</p>}
+      {screen()}
+      <p className="result-disclaimer">{disclaimerText}</p>
+    </>
+  );
+}
