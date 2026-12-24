@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ApiError, type Decision, type StartedAttempt } from '../api/client.ts';
+import { ApiError, type Decision, type NoDecisionReason, type StartedAttempt } from '../api/client.ts';
 import { useApi } from '../api/ApiContext.ts';
 import CallScreen from './CallScreen.tsx';
 import ImageView from './ImageView.tsx';
@@ -64,6 +64,19 @@ export default function Run({ attempt, onExit }: RunProps)
   useLeaveReporting(attempt.id, !finishedSteps.has(step.name), left);
   useActivityPings(attempt.id, activeSteps.has(step.name), fail);
 
+  async function submitNoDecision(reason: NoDecisionReason, otherText: string | null)
+  {
+    try
+    {
+      await api.submitNoDecision(attempt.id, reason, otherText);
+      finish();
+    }
+    catch (failure)
+    {
+      fail(failure);
+    }
+  }
+
   async function submitReasoning(reasoning: string)
   {
     try
@@ -127,7 +140,7 @@ export default function Run({ attempt, onExit }: RunProps)
         <CallScreen
           attemptId={attempt.id}
           onCalled={(decision) => setStep({ name: 'reasoning', decision })}
-          onNoDecision={finish}
+          onNoDecision={submitNoDecision}
           onFailed={fail} />
       );
 

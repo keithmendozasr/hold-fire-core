@@ -17,7 +17,7 @@ describe('CallScreen', () =>
       <CallScreen
         attemptId="attempt-1"
         onCalled={cy.stub().as('onCalled')}
-        onNoDecision={cy.stub().as('onNoDecision')}
+        onNoDecision={cy.stub().as('onNoDecision').resolves()}
         onFailed={cy.stub().as('onFailed')} />,
       fakeApi());
   });
@@ -53,8 +53,7 @@ describe('CallScreen', () =>
 
     cy.contains('button', 'Submit').click();
 
-    cy.get('@submitNoDecision').should('have.been.calledOnceWith', 'attempt-1', 'Pace', null);
-    cy.get('@onNoDecision').should('have.been.calledOnceWith', 'Pace');
+    cy.get('@onNoDecision').should('have.been.calledOnceWith', 'Pace', null);
     cy.get('@onCalled').should('not.have.been.called');
   });
 
@@ -66,7 +65,6 @@ describe('CallScreen', () =>
 
     cy.contains('button', 'Submit').click();
 
-    cy.get('@submitNoDecision').should('have.been.calledOnceWith', 'attempt-1', 'Other', 'The light changed and I lost track.');
-    cy.get('@onNoDecision').should('have.been.calledOnceWith', 'Other');
+    cy.get('@onNoDecision').should('have.been.calledOnceWith', 'Other', 'The light changed and I lost track.');
   });
 });
