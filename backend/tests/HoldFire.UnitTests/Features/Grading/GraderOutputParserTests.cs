@@ -59,4 +59,33 @@ public class GraderOutputParserTests
     [TestCase("\"a\\ud800b\"")]
     public void FeedbackThatIsBlankOrCannotBeStoredIsRefused(string feedback) =>
         Assert.That(GraderOutputParser.Parse(GraderTask.Grade, Grade(feedback: feedback)), Is.Null);
+
+    [Test]
+    public void NoDecisionFeedbackIsRead() =>
+        Assert.That(
+            GraderOutputParser.Parse(GraderTask.Feedback, """{"feedback":"Look at the hands first."}"""),
+            Is.EqualTo(new GraderOutput(Feedback: "Look at the hands first.")));
+
+    [TestCase("""{"feedback":"Look at the hands first.","score":3}""")]
+    [TestCase("""{"questions":["What was in his hand?"]}""")]
+    public void NoDecisionFeedbackWithAScoreOrQuestionsIsRefused(string text) =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Feedback, text), Is.Null);
+
+    [TestCase(0, false)]
+    [TestCase(1, true)]
+    [TestCase(3, true)]
+    [TestCase(4, false)]
+    public void OneToThreeQuestionsAreAccepted(
+        int count,
+        bool accepted)
+    {
+        var questions = string.Join(',', Enumerable.Repeat("\"What was in his hand?\"", count));
+        var output = GraderOutputParser.Parse(GraderTask.Questions, $$"""{"questions":[{{questions}}]}""");
+
+        Assert.That(output is not null, Is.EqualTo(accepted));
+    }
+
+    [Test]
+    public void QuestionsWithAScoreAreRefused() =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Questions, """{"questions":["Why?"],"score":3}"""), Is.Null);
 }
