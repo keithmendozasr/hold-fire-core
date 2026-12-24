@@ -17,6 +17,7 @@ export function useActivityPings(attemptId: string, active: boolean, onEnded: (f
     }
 
     let lastPingAt = -Infinity;
+    let stopped = false;
 
     function ping()
     {
@@ -30,7 +31,8 @@ export function useActivityPings(attemptId: string, active: boolean, onEnded: (f
       lastPingAt = now;
       api.activity(attemptId).catch((failure) =>
       {
-        if (failure instanceof ApiError && failure.code === 'AttemptEnded')
+        // The click on Submit sends a ping too, and its answer can arrive after the submit has ended the attempt.
+        if (!stopped && failure instanceof ApiError && failure.code === 'AttemptEnded')
         {
           onEnded(failure);
         }
@@ -46,6 +48,8 @@ export function useActivityPings(attemptId: string, active: boolean, onEnded: (f
 
     return () =>
     {
+      stopped = true;
+
       for (const event of events)
       {
         document.removeEventListener(event, ping, { capture: true });
