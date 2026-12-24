@@ -121,4 +121,29 @@ public class AnthropicGraderClientTests
         Assert.That(reply.Text, Is.EqualTo("{\"feedback\":\"Text.\"}"));
         Assert.That(reply.Usage, Is.EqualTo(new GraderUsage(120, 40, 900, 7)));
     }
+
+    [TestCase(429, GraderStop.RateLimited)]
+    [TestCase(400, GraderStop.Unavailable)]
+    [TestCase(401, GraderStop.Unavailable)]
+    [TestCase(500, GraderStop.Unavailable)]
+    [TestCase(529, GraderStop.Unavailable)]
+    public async Task AProviderErrorIsReportedAfterASingleRequest(
+        int status,
+        GraderStop expected)
+    {
+        var (reply, connection) = await SendAsync(
+            (HttpStatusCode)status,
+            """{"type":"error","error":{"type":"api_error","message":"No."}}""");
+
+        Assert.That(reply.Stop, Is.EqualTo(expected));
+        Assert.That(connection.Requests, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ABodyThatIsNotAMessageIsReportedAsAnOutage()
+    {
+        var (reply, _) = await SendAsync(HttpStatusCode.OK, "<html>Bad gateway</html>");
+
+        Assert.That(reply.Stop, Is.EqualTo(GraderStop.Unavailable));
+    }
 }
