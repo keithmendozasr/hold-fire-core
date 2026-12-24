@@ -92,4 +92,32 @@ public class GradingRulesTests
             attempt.GradingStatus,
             Is.EqualTo(expected is null ? GradingStatus.NotRequired : GradingStatus.Pending));
     }
+
+    [Test]
+    public void GradingCountsAsInterruptedFromNinetySeconds()
+    {
+        var attempt = Submitted();
+
+        clock.Advance(TimeSpan.FromSeconds(90) - TimeSpan.FromMilliseconds(1));
+        Assert.That(GradingRules.IsInterrupted(attempt, Now), Is.False);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.That(GradingRules.IsInterrupted(attempt, Now), Is.True);
+    }
+
+    [TestCase(GradingTrigger.Submit, GradingStatus.Pending)]
+    [TestCase(GradingTrigger.TraineeRetry, GradingStatus.Pending)]
+    [TestCase(GradingTrigger.Scheduled, GradingStatus.NotGraded)]
+    public void OnlyAnInterruptedScheduledRunEndsTheWait(
+        GradingTrigger trigger,
+        GradingStatus expected)
+    {
+        var attempt = Submitted();
+
+        Begin(attempt, trigger);
+        clock.Advance(GradingRules.InterruptedAfter);
+        GradingRules.Evaluate(attempt, Now);
+
+        Assert.That(attempt.GradingStatus, Is.EqualTo(expected));
+    }
 }
