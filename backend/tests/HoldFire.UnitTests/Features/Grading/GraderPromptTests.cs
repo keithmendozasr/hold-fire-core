@@ -69,4 +69,26 @@ public class GraderPromptTests
     [Test]
     public void PrintingARequestDoesNotShowTheReasoning() =>
         Assert.That(Graded("He is holding a knife.").ToString(), Does.Not.Contain("knife"));
+
+    [Test]
+    public void ScenarioFieldsAndSamplesGoInTheTrustedMessageOnly()
+    {
+        var request = Graded("He is holding a knife.");
+        string[] trusted = ["CONTEXT", "DESCRIPTION", "EXPECTED", "SAMPLE-0", "SAMPLE-3", "SAMPLE-5", "<correct_decision>Shoot<"];
+
+        foreach (var field in trusted)
+        {
+            Assert.That(request.ScenarioMessage, Does.Contain(field));
+            Assert.That(request.AnswerMessage, Does.Not.Contain(field));
+        }
+    }
+
+    [TestCase(Decision.Shoot, "true")]
+    [TestCase(Decision.NoShoot, "false")]
+    public void TheGraderIsToldTheCallAndWhetherItWasRight(
+        Decision decision,
+        string correct) =>
+        Assert.That(
+            Graded("He is holding a knife.", decision).AnswerMessage,
+            Does.StartWith($"<trainee_decision correct=\"{correct}\">{decision}</trainee_decision>"));
 }
