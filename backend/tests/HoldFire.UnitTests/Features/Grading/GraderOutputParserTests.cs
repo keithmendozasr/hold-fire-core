@@ -28,4 +28,35 @@ public class GraderOutputParserTests
     [TestCase("5")]
     public void TheEndsOfTheScaleAreAccepted(string score) =>
         Assert.That(GraderOutputParser.Parse(GraderTask.Grade, Grade(score)), Is.Not.Null);
+
+    [TestCase("-1")]
+    [TestCase("6")]
+    [TestCase("2.5")]
+    [TestCase("\"4\"")]
+    [TestCase("null")]
+    public void AScoreThatIsNotAWholeNumberFromZeroToFiveIsRefused(string score) =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Grade, Grade(score)), Is.Null);
+
+    [Test]
+    public void MalformedJsonIsRefused() =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Grade, Grade()[..^5]), Is.Null);
+
+    [Test]
+    public void DoubleEncodedJsonIsRefused() =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Grade, System.Text.Json.JsonSerializer.Serialize(Grade())), Is.Null);
+
+    [Test]
+    public void ADoubleEncodedListIsRefused() =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Grade, Grade(covered: "\"[]\"")), Is.Null);
+
+    [TestCase("""{"score":4,"feedback":"Text."}""")]
+    [TestCase("""{"points_covered":[],"points_missed":[],"score":4,"feedback":"Text.","verdict":"pass"}""")]
+    public void AMissingOrUnexpectedFieldIsRefused(string text) =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Grade, text), Is.Null);
+
+    [TestCase("\"  \"")]
+    [TestCase("\"a\\u0000b\"")]
+    [TestCase("\"a\\ud800b\"")]
+    public void FeedbackThatIsBlankOrCannotBeStoredIsRefused(string feedback) =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Grade, Grade(feedback: feedback)), Is.Null);
 }
