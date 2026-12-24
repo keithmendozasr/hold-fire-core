@@ -140,4 +140,24 @@ describe('Result', () =>
 
     cy.get('@onExit').should('have.been.calledOnceWith', false);
   });
+
+  const noDecision = { decision: null, score: null, feedback: null } as const;
+  const reasonResponses: [string, Parameters<typeof attemptResult>[0], string][] = [
+    ['feedback, for scene reading, cue interpretation, hesitation and Other', { ...noDecision, feedback: 'Look at his hands first.' }, 'Look at his hands first.'],
+    ['questions, for fear of error', { ...noDecision, questions: ['What was in his hand?', 'How fast was he moving?'] }, 'What was in his hand?'],
+    ['only the no-call note, for pace and distraction', { ...noDecision, gradingStatus: 'NotRequired' }, 'You did not make a call in time'],
+  ];
+
+  for (const [name, overrides, expected] of reasonResponses)
+  {
+    it(`answers a no decision with ${name}, with the image and no score`, () =>
+    {
+      mount({ getResult: resolvesTo(overrides) });
+
+      cy.contains('h1', 'No call made').should('be.visible');
+      cy.contains(expected).should('be.visible');
+      cy.get('img').should('have.attr', 'src', '/api/attempts/attempt-1/result/image');
+      cy.get('.score').should('not.exist');
+    });
+  }
 });
