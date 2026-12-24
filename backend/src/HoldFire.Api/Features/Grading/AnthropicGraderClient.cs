@@ -53,8 +53,9 @@ public sealed class AnthropicGraderClient(
 
             return GraderReply.Failed(GraderStop.Unavailable);
         }
-        catch (AnthropicException exception)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
+            // Not only SDK exceptions: a body that is not JSON, such as a gateway's error page, surfaces as a JsonException.
             logger.LogWarning("The model provider could not be reached or understood: {ExceptionType}.", exception.GetType().Name);
 
             return GraderReply.Failed(GraderStop.Unavailable);
