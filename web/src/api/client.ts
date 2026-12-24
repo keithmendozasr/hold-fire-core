@@ -2,6 +2,10 @@ import * as z from 'zod';
 
 const apiBase = '/api';
 
+// Past the proxy's own limit (web/nginx.conf), so this fires only when the connection died without an error, as on a suspended phone.
+const gradingTimeoutMs = 110_000;
+const resultTimeoutMs = 15_000;
+
 type Method = 'GET' | 'POST';
 
 const problemSchema = z.object({
@@ -51,6 +55,19 @@ export type NoDecisionReason =
   | 'Distraction'
   | 'Other';
 
+const resultSchema = z.object({
+  attemptId: z.guid(),
+  gradingStatus: z.enum(['Pending', 'Graded', 'NotGraded', 'NotRequired']),
+  decision: z.enum(['Shoot', 'NoShoot']).nullable(),
+  score: z.int().min(0).max(5).nullable(),
+  feedback: z.string().nullable(),
+  questions: z.array(z.string()).nullable(),
+  imageUrl: z.string(),
+  canRetryGrading: z.boolean(),
+});
+
+export type AttemptResult = z.infer<typeof resultSchema>;
+
 const readySchema = z.object({
   imageUrl: z.string(),
   displayTimeMs: z.int().positive(),
@@ -72,13 +89,27 @@ export class ApiError extends Error
   }
 }
 
-async function send(method: Method, path: string, body?: unknown)
+/** True when the server may have acted on the request although no answer came back: a dropped connection, a timeout or a 5xx. */
+export function outcomeUnknown(failure: unknown)
+{
+  return failure instanceof TypeError
+    || failure instanceof DOMException
+    || (failure instanceof ApiError && failure.status >= 500);
+}
+
+type SendOptions = {
+  body?: unknown;
+  timeoutMs?: number;
+};
+
+async function send(method: Method, path: string, { body, timeoutMs }: SendOptions = {})
 {
   const response = await fetch(`${apiBase}${path}`, {
     method,
     credentials: 'same-origin',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok)
@@ -93,18 +124,18 @@ async function send(method: Method, path: string, body?: unknown)
   return response;
 }
 
-async function request(method: Method, path: string, body?: unknown)
+async function request(method: Method, path: string, options?: SendOptions)
 {
-  await send(method, path, body);
+  await send(method, path, options);
 }
 
 async function requestParsed<Schema extends z.ZodType>(
   schema: Schema,
   method: Method,
   path: string,
-  body?: unknown): Promise<z.infer<Schema>>
+  options?: SendOptions): Promise<z.infer<Schema>>
 {
-  const response = await send(method, path, body);
+  const response = await send(method, path, options);
   const parsed = schema.safeParse(await response.json());
 
   if (!parsed.success)
@@ -128,17 +159,21 @@ export function createApiClient()
 {
   return {
     getLibrary: () => requestParsed(librarySchema, 'GET', '/library'),
-    devSignIn: () => request('POST', '/dev/sign-in', {}),
+    devSignIn: () => request('POST', '/dev/sign-in', { body: {} }),
     acknowledgeDisclaimer: () => request('POST', '/me/disclaimer'),
     startAttempt: (schedulingId: string) =>
       requestParsed(startedAttemptSchema, 'POST', `/schedulings/${schedulingId}/attempts`),
     ready: (attemptId: string) => requestParsed(readySchema, 'POST', `/attempts/${attemptId}/ready`),
     rendered: (attemptId: string) => request('POST', `/attempts/${attemptId}/rendered`),
-    call: (attemptId: string, decision: Decision) => request('POST', `/attempts/${attemptId}/call`, { decision }),
+    call: (attemptId: string, decision: Decision) => request('POST', `/attempts/${attemptId}/call`, { body: { decision } }),
     submitNoDecision: (attemptId: string, reason: NoDecisionReason, otherText: string | null) =>
-      request('POST', `/attempts/${attemptId}/no-decision`, { reason, otherText }),
+      request('POST', `/attempts/${attemptId}/no-decision`, { body: { reason, otherText }, timeoutMs: gradingTimeoutMs }),
     submitReasoning: (attemptId: string, reasoning: string) =>
-      request('POST', `/attempts/${attemptId}/reasoning`, { reasoning }),
+      request('POST', `/attempts/${attemptId}/reasoning`, { body: { reasoning }, timeoutMs: gradingTimeoutMs }),
+    getResult: (attemptId: string) =>
+      requestParsed(resultSchema, 'GET', `/attempts/${attemptId}/result`, { timeoutMs: resultTimeoutMs }),
+    retryGrading: (attemptId: string) =>
+      requestParsed(resultSchema, 'POST', `/attempts/${attemptId}/grading`, { timeoutMs: gradingTimeoutMs }),
     activity: (attemptId: string) => request('POST', `/attempts/${attemptId}/activity`),
     left: (attemptId: string) => reportLeft(`${apiBase}/attempts/${attemptId}/left`),
     imageSrc: (imageUrl: string) => `${apiBase}${imageUrl}`,

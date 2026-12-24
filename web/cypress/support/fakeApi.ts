@@ -1,4 +1,17 @@
-import type { ApiClient } from '../../src/api/client.ts';
+import type { ApiClient, AttemptResult } from '../../src/api/client.ts';
+
+/** A graded right call; a spec overrides what it checks. */
+export const attemptResult = (overrides: Partial<AttemptResult> = {}): AttemptResult => ({
+  attemptId: 'attempt-1',
+  gradingStatus: 'Graded',
+  decision: 'NoShoot',
+  score: 4,
+  feedback: 'You read his empty hands.',
+  questions: null,
+  imageUrl: '/attempts/attempt-1/result/image',
+  canRetryGrading: false,
+  ...overrides,
+});
 
 /** Every API call stubbed to succeed; a spec overrides what it checks. Call inside a test, since cy.stub needs one running. */
 export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient
@@ -13,6 +26,8 @@ export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient
     call: cy.stub().as('call').resolves(),
     submitNoDecision: cy.stub().as('submitNoDecision').resolves(),
     submitReasoning: cy.stub().as('submitReasoning').resolves(),
+    getResult: cy.stub().as('getResult').resolves(attemptResult()),
+    retryGrading: cy.stub().as('retryGrading').resolves(attemptResult()),
     activity: cy.stub().as('activity').resolves(),
     left: cy.stub().as('left'),
     imageSrc: (imageUrl: string) => `/api${imageUrl}`,
