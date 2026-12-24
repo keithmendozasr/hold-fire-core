@@ -71,4 +71,25 @@ public class GradingRulesTests
         Assert.That(attempt.GradingStatus, Is.EqualTo(GradingStatus.Graded));
         Assert.That(attempt.Score, Is.Null);
     }
+
+    [TestCase(NoDecisionReason.SceneReading, GraderTask.Feedback)]
+    [TestCase(NoDecisionReason.CueInterpretation, GraderTask.Feedback)]
+    [TestCase(NoDecisionReason.Hesitation, GraderTask.Feedback)]
+    [TestCase(NoDecisionReason.Other, GraderTask.Feedback)]
+    [TestCase(NoDecisionReason.FearOfError, GraderTask.Questions)]
+    [TestCase(NoDecisionReason.Pace, null)]
+    [TestCase(NoDecisionReason.Distraction, null)]
+    public void TheReasonDecidesWhatTheGraderIsAsked(
+        NoDecisionReason reason,
+        GraderTask? expected)
+    {
+        var attempt = new Attempt { State = AttemptState.NoDecisionSubmitted, NoDecisionReason = reason };
+
+        GradingRules.Request(attempt, Now);
+
+        Assert.That(GradingRules.TaskFor(attempt), Is.EqualTo(expected));
+        Assert.That(
+            attempt.GradingStatus,
+            Is.EqualTo(expected is null ? GradingStatus.NotRequired : GradingStatus.Pending));
+    }
 }
