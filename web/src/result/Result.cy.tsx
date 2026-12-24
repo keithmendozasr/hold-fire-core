@@ -1,4 +1,5 @@
 import { attemptResult, fakeApi } from '../../cypress/support/fakeApi.ts';
+import { ApiError } from '../api/client.ts';
 import Result from './Result.tsx';
 
 describe('Result', () =>
@@ -62,4 +63,75 @@ describe('Result', () =>
       cy.contains('It is not legal advice').should('be.visible');
     });
   }
+
+  const notGraded = { gradingStatus: 'NotGraded', score: null, feedback: null, canRetryGrading: true } as const;
+
+  it('offers a grading retry when not graded, and shows its result', () =>
+  {
+    mount({ getResult: resolvesTo(notGraded) });
+
+    cy.contains('h1', 'Not graded').should('be.visible');
+    cy.get('.score').should('not.exist');
+
+    cy.contains('button', 'Try grading again').click();
+
+    cy.get('@retryGrading').should('have.been.calledOnceWith', 'attempt-1');
+    cy.contains('.score', '4 out of 5').should('be.visible');
+  });
+
+  it('shows the wait state while a retry runs', () =>
+  {
+    mount({ getResult: resolvesTo(notGraded), retryGrading: cy.stub().returns(new Promise(() => {})) });
+
+    cy.contains('button', 'Try grading again').click();
+
+    cy.contains('h1', 'Grading your answer').should('be.visible');
+    cy.get('@result').should('have.been.calledOnce');
+  });
+
+  it('offers no retry once today\'s retries are used', () =>
+  {
+    mount({ getResult: resolvesTo({ ...notGraded, canRetryGrading: false }) });
+
+    cy.contains('You have used today\'s grading retries.').should('be.visible');
+    cy.contains('button', 'Try grading again').should('not.exist');
+  });
+
+  it('explains a retry refused for the daily limit and refreshes the result', () =>
+  {
+    const getResult = cy.stub().as('result');
+
+    getResult.onFirstCall().resolves(attemptResult(notGraded));
+    getResult.resolves(attemptResult({ ...notGraded, canRetryGrading: false }));
+    mount({ getResult, retryGrading: cy.stub().rejects(new ApiError(429, { code: 'GradingRetryLimitReached' })) });
+
+    cy.contains('button', 'Try grading again').click();
+
+    cy.get('[role="alert"]').should('contain.text', 'today\'s grading retries');
+    cy.contains('h1', 'Not graded').should('be.visible');
+    cy.contains('button', 'Try grading again').should('not.exist');
+  });
+
+  it('explains a retry refused because the attempt is graded and shows the grade', () =>
+  {
+    const getResult = cy.stub().as('result');
+
+    getResult.onFirstCall().resolves(attemptResult(notGraded));
+    getResult.resolves(attemptResult());
+    mount({ getResult, retryGrading: cy.stub().rejects(new ApiError(409, { code: 'GradingNotRetryable' })) });
+
+    cy.contains('button', 'Try grading again').click();
+
+    cy.get('[role="alert"]').should('contain.text', 'already graded');
+    cy.contains('.score', '4 out of 5').should('be.visible');
+  });
+
+  it('keeps the attempt unsettled when the trainee leaves without a grade', () =>
+  {
+    mount({ getResult: resolvesTo(notGraded) });
+
+    cy.contains('button', 'Back to the library').click();
+
+    cy.get('@onExit').should('have.been.calledOnceWith', false);
+  });
 });
