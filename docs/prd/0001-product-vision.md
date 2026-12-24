@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.5 |
-| Date | 2026-12-05 |
+| Version | 0.6 |
+| Date | 2026-12-24 |
 | Author | Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
@@ -76,7 +76,7 @@ Numbered so ADRs, issues and tests can cite them.
 3. The image must not be viewable again until the attempt is submitted, including by browser back, reload, or opening the image URL directly. At minimum, the image should not be preloaded in a way that lets a trainee inspect it before Ready.
 4. The system must require either a Shoot or No Shoot choice with written reasoning, or a "no decision" with its reason, before submission. The call must be made within 5 seconds of the image hiding. The clock starts when the image hides, and the server's clock decides whether the call was in time, with a 1-second tolerance for network delay and device clock skew. Past that, the attempt is recorded as "no decision", which is a separate outcome from a wrong call. The trainee must then say why they did not choose by picking one fixed reason: scene reading, cue interpretation, hesitation, fear of error, pace, distraction or Other. Distraction is not a skill gap, so it must not count against the trainee in reporting. Other has a required text box of at most 200 characters. That text is saved with the attempt so an admin can see it when reviewing the user's actions, but it is hidden from admins by default, under the permission in requirement 17. A "no decision" is submitted by its reason alone (with the Other text when Other is picked); no written reasoning is asked for. If the trainee leaves, or is inactive for 5 minutes, after the call window has closed and before picking a reason, the attempt is still recorded as a "no decision", with distraction as the reason because none arrived, so the timeout is not lost. The wording of each reason is in [PRD 0004](0004-scenario-run.md).
 5. The reasoning field must enforce a maximum length (proposed 2,000 characters) and a minimum (proposed 20 characters) so an empty or one-word answer is caught before it costs a grading call.
-6. If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step of the scenario, the attempt is abandoned and not scored, unless the call window had already closed with no call, which is a "no decision" with distraction as the reason (requirement 4). Resuming would let them see the image again. The trainee has left when the page becomes hidden (switching tabs or apps, or locking the screen) or is closed or navigated away from. An attempt abandoned after Ready is stored as abandoned, so the completion share in requirement 24 can count it.
+6. If the trainee leaves mid-attempt, or is inactive for 5 minutes at any step of the scenario, the attempt is abandoned and not scored, unless the call window had already closed with no call, which is a "no decision" with distraction as the reason (requirement 4). Resuming would let them see the image again. The trainee has left when the page becomes hidden (switching tabs or apps, or locking the screen) or is closed or navigated away from. An attempt abandoned after Ready is stored as abandoned, so the completion share in requirement 24 can count it. This applies only until the attempt is submitted: a submitted attempt is graded whether or not the trainee waits for the result, and they can see it later in their history (requirement 11).
 
 ### Grading and results
 
@@ -411,3 +411,4 @@ Video and multi-image scenarios, tap-to-shoot timing, trainer and agency feature
 | 0.3 | 2026-11-29 | Reasoning text kept in the cloud provider's default encrypted storage instead of application-level encryption. |
 | 0.4 | 2026-12-03 | ADRs are written when their decisions are made, not before building. |
 | 0.5 | 2026-12-05 | Linked ADR 0001 (database) and ADR 0002 (backend and hosting) where they settle items this PRD left open. |
+| 0.6 | 2026-12-24 | Requirement 6: leaving no longer abandons an attempt once it is submitted; it is graded, and the trainee can see the result later in their history. |
