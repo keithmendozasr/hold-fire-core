@@ -172,4 +172,21 @@ public class GradingRulesTests
 
         Assert.That(attempt.GradingTimeMs, Is.EqualTo(6_000));
     }
+
+    [TestCase(2, true)]
+    [TestCase(3, false)]
+    public void AFourthRetryInADayIsOverTheLimit(
+        int earlier,
+        bool allowed) =>
+        Assert.That(GradingRules.UnderRetryLimit(Enumerable.Repeat(Now, earlier), Now), Is.EqualTo(allowed));
+
+    [Test]
+    public void TheLimitStartsOverAtMidnightEastern()
+    {
+        var lateMonday = new DateTimeOffset(2026, 12, 8, 4, 59, 0, TimeSpan.Zero);
+        var retries = Enumerable.Repeat(lateMonday, 3).ToList();
+
+        Assert.That(GradingRules.UnderRetryLimit(retries, lateMonday), Is.False);
+        Assert.That(GradingRules.UnderRetryLimit(retries, lateMonday.AddMinutes(1)), Is.True);
+    }
 }
