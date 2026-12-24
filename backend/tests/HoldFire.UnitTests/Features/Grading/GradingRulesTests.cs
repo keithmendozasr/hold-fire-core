@@ -42,4 +42,33 @@ public class GradingRulesTests
         Attempt attempt,
         GraderOutput? output) =>
         GradingRules.Finish(attempt, output, Decision.Shoot, PromptVersionId, "model-1", Now);
+
+    [TestCase(Decision.Shoot, 4)]
+    [TestCase(Decision.NoShoot, 0)]
+    public void OnlyARightCallKeepsTheGradersScore(
+        Decision decision,
+        int expected)
+    {
+        var attempt = Submitted(decision);
+
+        Finish(attempt, new GraderOutput(4, "Feedback.", PointsCovered: [], PointsMissed: ["the knife"]));
+
+        Assert.That(attempt.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(attempt.Score, Is.EqualTo(expected));
+        Assert.That(attempt.Feedback, Is.EqualTo("Feedback."));
+        Assert.That(attempt.PromptVersionId, Is.EqualTo(PromptVersionId));
+        Assert.That(attempt.GraderModelId, Is.EqualTo("model-1"));
+    }
+
+    [Test]
+    public void ANoDecisionIsNeverScored()
+    {
+        var attempt = new Attempt { State = AttemptState.NoDecisionSubmitted, NoDecisionReason = NoDecisionReason.Hesitation };
+
+        GradingRules.Request(attempt, Now);
+        Finish(attempt, new GraderOutput(Feedback: "Feedback."));
+
+        Assert.That(attempt.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(attempt.Score, Is.Null);
+    }
 }
