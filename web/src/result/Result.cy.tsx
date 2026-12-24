@@ -160,4 +160,85 @@ describe('Result', () =>
       cy.get('.score').should('not.exist');
     });
   }
+
+  it('asks again every 2 seconds, one request at a time, until the result is ready', () =>
+  {
+    const getResult = cy.stub().as('result');
+    let answerSecond: (result: ReturnType<typeof attemptResult>) => void = () => {};
+
+    getResult.onFirstCall().resolves(attemptResult({ gradingStatus: 'Pending', score: null, feedback: null }));
+    getResult.onSecondCall().returns(new Promise((resolve) => { answerSecond = resolve; }));
+    cy.clock();
+    mount({ getResult });
+
+    cy.contains('h1', 'Grading your answer').should('be.visible').and('be.focused');
+    cy.get('@result').should('have.been.calledOnce');
+    cy.tick(1_999);
+    cy.get('@result').should('have.been.calledOnce');
+    cy.tick(1);
+    cy.get('@result').should('have.been.calledTwice');
+
+    cy.tick(10_000);
+    cy.get('@result').should('have.been.calledTwice');
+
+    cy.then(() => answerSecond(attemptResult()));
+    cy.contains('.score', '4 out of 5').should('be.visible');
+    cy.tick(10_000);
+    cy.get('@result').should('have.been.calledTwice');
+  });
+
+  it('keeps asking when the connection drops', () =>
+  {
+    const getResult = cy.stub().as('result');
+
+    getResult.onFirstCall().rejects(new TypeError('Failed to fetch'));
+    getResult.resolves(attemptResult());
+    cy.clock();
+    mount({ getResult });
+
+    cy.get('@result').should('have.been.calledOnce');
+    cy.tick(2_000);
+
+    cy.contains('.score', '4 out of 5').should('be.visible');
+  });
+
+  it('says so after 90 seconds, and lets the trainee leave and come back later', () =>
+  {
+    cy.clock();
+    mount({ getResult: resolvesTo({ gradingStatus: 'Pending', score: null, feedback: null }) });
+
+    cy.contains('h1', 'Grading your answer').should('be.visible');
+    cy.tick(89_999);
+    cy.contains('longer than usual').should('not.exist');
+    cy.tick(1);
+
+    cy.contains('[role="status"]', 'longer than usual').should('be.visible');
+    cy.contains('button', 'Back to the library').click();
+    cy.get('@onExit').should('have.been.calledOnceWith', false);
+  });
+
+  it('stops asking once it is gone from the page', () =>
+  {
+    cy.clock();
+    mount({ getResult: resolvesTo({ gradingStatus: 'Pending', score: null, feedback: null }) });
+    cy.get('@result').should('have.been.calledOnce');
+
+    cy.mount(<p>Another screen</p>);
+    cy.contains('Another screen').should('be.visible');
+    cy.tick(10_000);
+
+    cy.get('@result').should('have.been.calledOnce');
+  });
+
+  it('reports an attempt the server does not know', () =>
+  {
+    mount({ getResult: cy.stub().rejects(new ApiError(404, null)) });
+    cy.get('@onMissing').should('have.been.calledOnce');
+  });
+
+  it('reports a session that ended', () =>
+  {
+    mount({ getResult: cy.stub().rejects(new ApiError(401, null)) });
+    cy.get('@onSignedOut').should('have.been.calledOnce');
+  });
 });
