@@ -125,4 +125,37 @@ public class GraderTests
 
         Assert.That(calls[0].Outcome, Is.EqualTo(GraderCallOutcome.Unavailable));
     }
+
+    [Test]
+    public async Task TwoRetriesInTotalAreAllowedWhateverTheMix()
+    {
+        var output = await RunAsync(
+            Failure(GraderCallOutcome.TimedOut),
+            Failure(GraderCallOutcome.BannedPhrase),
+            Failure(GraderCallOutcome.Refused));
+
+        Assert.That(output, Is.Null);
+        Assert.That(
+            calls.Select(call => call.Outcome),
+            Is.EqualTo(new[] { GraderCallOutcome.TimedOut, GraderCallOutcome.BannedPhrase, GraderCallOutcome.Refused }));
+    }
+
+    [Test]
+    public async Task AFailedCallsUsageIsReported()
+    {
+        await RunAsync(Failure(GraderCallOutcome.BannedPhrase), Reply(ValidGrade));
+
+        Assert.That(calls.Select(call => call.Usage), Is.EqualTo(new[] { Usage, Usage }));
+    }
+
+    [Test]
+    public async Task TheSlowestPossibleRunEndsBeforeItCountsAsInterrupted()
+    {
+        var start = clock.GetUtcNow();
+
+        await RunAsync(NeverAnswer, NeverAnswer, NeverAnswer);
+
+        Assert.That(calls[0].Duration, Is.GreaterThanOrEqualTo(Grader.CallTimeout));
+        Assert.That(clock.GetUtcNow() - start, Is.LessThan(GradingRules.InterruptedAfter));
+    }
 }
