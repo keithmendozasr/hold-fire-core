@@ -143,4 +143,33 @@ public class GradingRulesTests
         Assert.That(attempt.GradingStatus, Is.EqualTo(GradingStatus.NotGraded));
         Assert.That(GradingRules.IsCurrentRun(attempt, run.Id), Is.False);
     }
+
+    [Test]
+    public void TheGradingTimeCountsFromSubmitThroughAnInterruption()
+    {
+        var attempt = Submitted();
+
+        Begin(attempt, GradingTrigger.Submit);
+        clock.Advance(TimeSpan.FromSeconds(100));
+        Begin(attempt, GradingTrigger.Scheduled);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        Finish(attempt, new GraderOutput(4, "Feedback."));
+
+        Assert.That(attempt.GradingTimeMs, Is.EqualTo(104_000));
+    }
+
+    [Test]
+    public void TheGradingTimeCountsFromTheTraineesRetry()
+    {
+        var attempt = Submitted();
+
+        Begin(attempt, GradingTrigger.Submit);
+        Finish(attempt, null);
+        clock.Advance(TimeSpan.FromHours(20));
+        Begin(attempt, GradingTrigger.TraineeRetry);
+        clock.Advance(TimeSpan.FromSeconds(6));
+        Finish(attempt, new GraderOutput(4, "Feedback."));
+
+        Assert.That(attempt.GradingTimeMs, Is.EqualTo(6_000));
+    }
 }
