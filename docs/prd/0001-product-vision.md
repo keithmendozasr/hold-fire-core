@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.6 |
+| Version | 0.7 |
 | Date | 2026-12-24 |
 | Author | Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
-| Related ADRs | [0001](../adr/0001-database-and-data-model.md), [0002](../adr/0002-backend-language-framework-and-hosting.md) |
+| Related ADRs | [0001](../adr/0001-database-and-data-model.md), [0002](../adr/0002-backend-language-framework-and-hosting.md), [0004](../adr/0004-grading-pipeline.md) |
 
 This is the product-level PRD for the first iteration of Hold Fire (holdfire.app). Feature-level PRDs will follow it. The section layout follows the repository's `docs/prd/TEMPLATE.md`.
 
@@ -269,7 +269,7 @@ This section states the product's requirements on the architecture. The decision
 2. Backend language, framework and hosting model: [ADR 0002](../adr/0002-backend-language-framework-and-hosting.md).
 3. Database and data model, including scenario versioning and attempt storage: [ADR 0001](../adr/0001-database-and-data-model.md).
 4. Identity and sign-in (build versus a hosted provider, and how to keep it swappable).
-5. Grading pipeline: LLM provider boundary, prompt versioning, structured output, validation and retry, and how trainee text is fenced.
+5. Grading pipeline: LLM provider boundary, prompt versioning, structured output, validation and retry, and how trainee text is fenced: [ADR 0004](../adr/0004-grading-pipeline.md).
 6. Media storage and delivery, built so video can be added later.
 
 **ADRs that can wait:** payments and discount codes (until payments are in scope), video playback, and multi-cloud or multi-region operation.
@@ -412,3 +412,4 @@ Video and multi-image scenarios, tap-to-shoot timing, trainer and agency feature
 | 0.4 | 2026-12-03 | ADRs are written when their decisions are made, not before building. |
 | 0.5 | 2026-12-05 | Linked ADR 0001 (database) and ADR 0002 (backend and hosting) where they settle items this PRD left open. |
 | 0.6 | 2026-12-24 | Requirement 6: leaving no longer abandons an attempt once it is submitted; it is graded, and the trainee can see the result later in their history. |
+| 0.7 | 2026-12-24 | Linked ADR 0004 (grading pipeline). |
