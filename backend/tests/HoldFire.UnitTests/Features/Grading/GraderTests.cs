@@ -84,4 +84,45 @@ public class GraderTests
             CancellationToken cancellationToken) =>
             remaining.Dequeue()(cancellationToken);
     }
+
+    [Test]
+    public async Task AValidReplyIsUsedWithoutARetry()
+    {
+        var output = await RunAsync(Reply(ValidGrade));
+
+        Assert.That(output?.Score, Is.EqualTo(4));
+        Assert.That(calls.Select(call => call.Outcome), Is.EqualTo(new[] { GraderCallOutcome.Valid }));
+    }
+
+    [Test]
+    public async Task EachKindOfFailureIsRetried(
+        [Values(
+            GraderCallOutcome.InvalidOutput,
+            GraderCallOutcome.BannedPhrase,
+            GraderCallOutcome.TimedOut,
+            GraderCallOutcome.RateLimited,
+            GraderCallOutcome.Unavailable,
+            GraderCallOutcome.Refused)] GraderCallOutcome failure)
+    {
+        var output = await RunAsync(Failure(failure), Reply(ValidGrade));
+
+        Assert.That(output?.Score, Is.EqualTo(4));
+        Assert.That(calls.Select(call => call.Outcome), Is.EqualTo(new[] { failure, GraderCallOutcome.Valid }));
+    }
+
+    [Test]
+    public async Task AReplyCutShortIsRetriedEvenIfItsTextWouldParse()
+    {
+        await RunAsync(Reply(ValidGrade, GraderStop.Incomplete), Reply(ValidGrade));
+
+        Assert.That(calls[0].Outcome, Is.EqualTo(GraderCallOutcome.InvalidOutput));
+    }
+
+    [Test]
+    public async Task AnUnexpectedClientErrorIsRetriedAsAnOutage()
+    {
+        await RunAsync(_ => throw new InvalidOperationException("Boom."), Reply(ValidGrade));
+
+        Assert.That(calls[0].Outcome, Is.EqualTo(GraderCallOutcome.Unavailable));
+    }
 }
