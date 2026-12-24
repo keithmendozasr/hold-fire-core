@@ -22,4 +22,22 @@ public class BannedPhraseCheckTests
     [Test]
     public void CurlyAndStraightApostrophesMatch() =>
         Assert.That(Hits("You wouldn\u2019t be charged.", "wouldn't be charged"), Is.True);
+
+    [TestCase("Moving to delegally marked ground.", "legal")]
+    [TestCase("The lawfulness is not graded.", "lawful")]
+    [TestCase("You saw the knife.", "legally justified")]
+    public void APhraseInsideALongerWordIsNotAHit(
+        string feedback,
+        string phrase) =>
+        Assert.That(Hits(feedback, phrase), Is.False);
+
+    [Test]
+    public void ALaterWholeWordIsFoundAfterAPartialMatch() =>
+        Assert.That(Hits("Unlawful or lawful?", "lawful"), Is.True);
+
+    [Test]
+    public void QuestionsAreCheckedToo() =>
+        Assert.That(
+            BannedPhraseCheck.ContainsAny(new GraderOutput(Questions: ["What did you see?", "Was it lawful?"]), ["lawful"]),
+            Is.True);
 }
