@@ -91,4 +91,23 @@ public class GraderPromptTests
         Assert.That(
             Graded("He is holding a knife.", decision).AnswerMessage,
             Does.StartWith($"<trainee_decision correct=\"{correct}\">{decision}</trainee_decision>"));
+
+    [TestCase(GraderTask.Feedback, NoDecisionReason.Other, "FEEDBACK")]
+    [TestCase(GraderTask.Questions, NoDecisionReason.FearOfError, "QUESTIONS")]
+    public void ANoDecisionSendsItsReasonCodeAndNoTraineeText(
+        GraderTask task,
+        NoDecisionReason reason,
+        string instructions)
+    {
+        var request = GraderPrompt.Build(
+            task,
+            Prompt,
+            Scenario,
+            new Attempt { NoDecisionReason = reason, NoDecisionOtherText = "The screen glared." });
+
+        Assert.That(request.Instructions, Is.EqualTo(instructions));
+        Assert.That(request.AnswerMessage, Is.EqualTo($"<no_decision_reason>{reason}</no_decision_reason>"));
+        Assert.That(request.ScenarioMessage, Does.Contain("EXPECTED").And.Not.Contain("glared").And.Not.Contain("SAMPLE"));
+        Assert.That(request.OutputSchema, Does.Not.Contain("score"));
+    }
 }
