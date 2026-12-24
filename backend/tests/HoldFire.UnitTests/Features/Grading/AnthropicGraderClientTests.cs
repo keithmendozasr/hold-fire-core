@@ -105,4 +105,20 @@ public class AnthropicGraderClientTests
                 JsonSerializer.Deserialize<JsonElement>(Request.OutputSchema)),
             Is.True);
     }
+
+    [TestCase("end_turn", GraderStop.Completed)]
+    [TestCase("refusal", GraderStop.Refused)]
+    [TestCase("max_tokens", GraderStop.Incomplete)]
+    [TestCase("schema_enforcement_failed", GraderStop.Incomplete)]
+    [TestCase("a_reason_added_later", GraderStop.Incomplete)]
+    public async Task OnlyANormalEndCountsAsAnAnswer(
+        string stopReason,
+        GraderStop expected)
+    {
+        var (reply, _) = await SendAsync(HttpStatusCode.OK, Message(stopReason, "{\"feedback\":\"Text.\"}"));
+
+        Assert.That(reply.Stop, Is.EqualTo(expected));
+        Assert.That(reply.Text, Is.EqualTo("{\"feedback\":\"Text.\"}"));
+        Assert.That(reply.Usage, Is.EqualTo(new GraderUsage(120, 40, 900, 7)));
+    }
 }
