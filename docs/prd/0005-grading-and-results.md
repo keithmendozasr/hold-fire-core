@@ -6,7 +6,7 @@
 | Date | 2026-12-24 |
 | Author | Claude, requested by the product owner |
 | Owner | Product owner |
-| Status | Draft |
+| Status | Accepted |
 | Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting); Grading pipeline is still to come |
 
 This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 7 to 10, 23 and 25 and the [Grading design](0001-product-vision.md#grading-design), including its [No-decision feedback](0001-product-vision.md#no-decision-feedback). Where the two disagree, 0001 takes precedence. It does not restate the grading design; it turns it into requirements. Detail requirements keep 0001's numbers (7.1 is the first detail of requirement 7); details of no-decision feedback, prompt design and model choice, which 0001 does not number, are ND.1, PV.1, MC.1 and so on. Anything 0001 does not state is marked **(proposal)** until the owner accepts it. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 1, built with 0004, on the throwaway scaffolding described in 0004. In the slice the first prompt version and the banned phrase list (9.2) are hand-loaded, the prompt version is active, and the injection test set still has to pass against it (T3). The calibration set is not needed to finish the slice; it must be in place, and the model chosen from it, before the beta (MC.2). The admin console screens for editing, validating and activating prompt versions (PV.1 to PV.3), and for editing the banned phrase list, are built in step 2, on 0002's admin console shell.
@@ -57,7 +57,7 @@ The score and feedback are the product. They have to be consistent from run to r
 **No decision (0001 No-decision feedback, [0004](0004-scenario-run.md) 4.2)**
 
 - ND.1 A "no decision" is handled as set out in [0001 No-decision feedback](0001-product-vision.md#no-decision-feedback).
-- ND.2 The result screen shows what 0001 gives for the reason picked, with the disclaimer and no score.
+- ND.2 The result screen shows what 0001 gives for the reason picked, with the image again for every reason, the disclaimer and no score.
 
 **Legal guardrails (0001 req 9)**
 
@@ -66,10 +66,10 @@ The score and feedback are the product. They have to be consistent from run to r
 
 **Validation, retry and not graded (0001 req 10)**
 
-- 10.1 A failed grader call is retried, up to 2 retries per attempt in total (0001's proposed budget). A call fails when the response fails the schema, has an out-of-range or fractional score, or fails 9.2; when it times out; when the provider is down or rate-limits us; or when the model refuses to answer.
+- 10.1 A failed grader call is retried, up to 2 retries per attempt in total (0001's proposed budget). A call fails when the response fails the schema, has an out-of-range or fractional score, or fails 9.2; when it takes longer than 20 seconds; when the provider is down or rate-limits us; or when the model refuses to answer. The 20 seconds here and the 90 seconds in 10.4 are starting values, adjusted once the calibration runs show real grading times.
 - 10.2 If the call still fails after the retries, the attempt is saved as "not graded" and the trainee is told. A score that failed validation is never shown.
-- 10.3 The trainee can retry grading a "not graded" attempt later without redoing the scenario. The stored call and reasoning (or the "no decision" reason) are sent again; the trainee cannot change them. Only the attempt's owner can do this. The retry uses the scenario version the trainee ran and the prompt version active at the time of the retry.
-- 10.4 If the server restarts while an attempt is being graded, the attempt becomes "not graded" and can be retried (10.3). Because a restarted server has no memory of the call, this is worked out from stored timestamps (ADR 0002): an attempt still waiting for its grade past the grading time limit is treated this way.
+- 10.3 The trainee can retry grading a "not graded" attempt later without redoing the scenario. The stored call and reasoning (or the "no decision" reason) are sent again; the trainee cannot change them. Only the attempt's owner can do this. The retry uses the scenario version the trainee ran and the prompt version active at the time of the retry. A trainee can retry grading an attempt at most 3 times a day, since each retry can make up to three grader calls.
+- 10.4 If grading is interrupted, for example by a server restart, a scheduled job tries grading the attempt once more, so a trainee who left still gets a result. If that fails too, the attempt becomes "not graded" and can be retried (10.3). Because a restarted server has no memory of the call, an interruption is worked out from stored timestamps (ADR 0002): an attempt still waiting for its grade 90 seconds after grading started was interrupted.
 - 10.5 A graded attempt cannot be graded again. A trainee who disagrees with a grade sends feedback by flagging it ([0006](0006-history-and-grade-disputes.md) GD.1).
 - 10.6 When the model refuses to answer, the refusal is logged with the attempt ID, scenario version, prompt version and model ID, never the reasoning text, and an alert is emailed to the admins to investigate. The alert is sent by the host's monitoring service (Application Insights on Azure, or its equivalent on another cloud), not by the app.
 
@@ -90,7 +90,7 @@ The score and feedback are the product. They have to be consistent from run to r
 **Model choice (0001 Model choice)**
 
 - MC.1 The grader calls the model through a provider boundary, so the model and provider can change without changing grading logic (0001 Architecture direction).
-- MC.2 Before the beta, the model is chosen from calibration results: each candidate is run on the calibration set described in [0001 Model choice](0001-product-vision.md#model-choice), and agreement, consistency, latency and cost per grade are compared. No sample answer (0, 3 or 5) is in the calibration set, because the grader is shown those with their scores. They are graded as a separate check, reported apart from the agreement figure.
+- MC.2 The first build uses Claude Sonnet 5.6. Before the beta, the model is chosen from calibration results: each candidate is run on the calibration set described in [0001 Model choice](0001-product-vision.md#model-choice), and agreement, consistency, latency and cost per grade are compared. Claude Haiku 5.5 is one of the candidates, because it costs far less per token. No sample answer (0, 3 or 5) is in the calibration set, because the grader is shown those with their scores. They are graded as a separate check, reported apart from the agreement figure.
 
 ## Product guardrails
 
@@ -110,14 +110,14 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
 | T1 | Wrong call scores 0 (8.1) | Unit; Integration | Unit: score calculation ignores the grader's score on a wrong call. Integration: the attempt is saved with 0 and the grader's feedback. |
-| T2 | Validation, retry and not graded (7.3, 9.2, 10.1 to 10.6) | Unit; Integration; Exploratory | Unit, with a fake LLM client: malformed JSON, double-encoded JSON, half points, out-of-range scores, banned phrasing, a timeout, an outage, a rate limit and a refusal each trigger a retry, and after 2 retries in total, of any mix, the result is "not graded"; and, with a fake clock, an attempt past the grading time limit becomes "not graded". Integration: a "not graded" attempt can be graded again by its owner without redoing the scenario, and a graded one is refused; an attempt whose trainee disconnected right after submitting is still graded, and its result can be fetched afterwards; and a refusal is logged without the reasoning text. Exploratory: the refusal alert reaches an admin by email, since the alert lives in the host's monitoring service, not in our code. |
+| T2 | Validation, retry and not graded (7.3, 9.2, 10.1 to 10.6) | Unit; Integration; Exploratory | Unit, with a fake LLM client: malformed JSON, double-encoded JSON, half points, out-of-range scores, banned phrasing, a timeout, an outage, a rate limit and a refusal each trigger a retry, and after 2 retries in total, of any mix, the result is "not graded"; and, with a fake clock, an attempt past the 90-second limit counts as interrupted. Integration: a "not graded" attempt can be graded again by its owner without redoing the scenario, and a graded one, or a fourth retry in a day, is refused; an interrupted attempt is graded by the scheduled job, and becomes "not graded" if that fails; an attempt whose trainee disconnected right after submitting is still graded, and its result can be fetched afterwards; and a refusal is logged without the reasoning text. Exploratory: the refusal alert reaches an admin by email, since the alert lives in the host's monitoring service, not in our code. |
 | T3 | Prompt injection (PV.4, guardrails) | Unit; Integration; Backend E2E (LLM) | Unit: the prompt builder puts trainee text only inside the fence, keeps scenario fields and sample answers in the trusted message, and neutralizes fake closing tags. Integration: a submitted attempt produces an LLM request with the active prompt version and the trainee text fenced in the user message. Backend E2E: the injection test set, including attempts to make the grader reveal its instructions, scores as ordinary weak answers against the real model. |
 | T4 | Calibration agreement and consistency (MC.2, PV.3) | Backend E2E (LLM) | Runs the calibration set on each candidate model and reports agreement with the product owner and run-to-run spread. Only the real model can show this. Needed before the beta, not to finish the slice. |
 | T5 | Prompt version lifecycle (PV.1 to PV.3, PV.5) | Unit; Integration | Unit: draft, tested and active states, and no activation without a passing run. Integration: the server refuses activation without a passing run even when called directly, rollback works, and each graded attempt records prompt version and model ID. |
 | T6 | Result screen (7.3, 7.4, 9.1) | Component; Exploratory | Component: the result screen always renders the disclaimer, shows score, feedback and image, and does not show covered or missed points; the wait state and the "not graded" state, with its grading retry, render. Exploratory: read real feedback for tone and legal-sounding language a phrase list would miss. |
 | T7 | Latency and usage (23.1, 25.1) | Unit; Integration; Backend E2E (LLM) | Unit: submit-to-graded time with a fake clock, including retry time, and counted from the retry when the trainee retries grading. Integration: a graded attempt is saved with its grading time and the token usage from every stub LLM response, retries included. Backend E2E: the calibration run reports 95th-percentile grading time against the 10-second target. |
 | T8 | Results belong to their owner (7.4, 7.5, 10.3) | Security | A trainee cannot read, fetch the result image of, or retry grading of, another trainee's attempt by its ID, and the result image is refused for their own attempt before it is submitted or once it is abandoned. |
-| T9 | No-decision feedback (ND.1, ND.2) | Unit; Integration; Component; Exploratory | As set out in 0001 T16, with nothing added. |
+| T9 | No-decision feedback (ND.1, ND.2) | Unit; Integration; Component; Exploratory | As set out in 0001 T16, plus, at the component layer, that the image is shown for every reason. |
 
 The result screen's place in the main path is covered by [0004](0004-scenario-run.md) T7, so this PRD adds no frontend E2E test.
 
@@ -132,13 +132,7 @@ The result screen's place in the main path is covered by [0004](0004-scenario-ru
 
 ## Open questions
 
-- **Grading model.** Which model grades, decided by the calibration set and cost per grade (from 0001). The product owner is re-running the prototype scenarios on Sonnet 5.6, which is newer than the Sonnet 5.5 that 0001 tested. Owner: product owner.
-- **Prompt-injection defense.** 0001 sets fencing, a never-follow rule and the injection test set. Whether more is needed (for example a separate check of the trainee text, or a second grading pass when a score looks out of line with the covered points) is open. Owner: product owner, then the Grading pipeline ADR.
-- **Image on a "no decision" result.** Whether the result screen shows the image again for every reason, including pace and distraction. Owner: product owner.
-- **Grading time limit.** How long one grader call may take before it is a timeout (10.1), and how long an attempt may wait for its grade before it is "not graded" (10.4). Owner: product owner, then the Grading pipeline ADR.
-- **Grading after the trainee leaves.** How grading finishes once the browser has disconnected, since the host may stop the CPU when no request is open (ADR 0002). Owner: the Grading pipeline ADR.
-- **Retry budget.** Whether 2 retries is right once real latency and cost are known (0001 proposes 2), and whether a trainee's own grading retries (10.3) need a limit, since each one costs grader calls. Owner: product owner.
-- **Provider training terms.** Whether the chosen provider's terms exclude attempts from model training, for the privacy policy (from 0001). Owner: product owner.
+None.
 
 ## Out of scope for this release
 
@@ -150,4 +144,4 @@ Grading of video or multi-image scenarios. Showing covered and missed points to 
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 1, with the prompt-version screens built after 0002. |
-| 0.3 | 2026-12-24 | Added no-decision feedback (ND.1, ND.2, T9) to match 0001 and 0004. Automatic retries also cover provider failures and refusals, and refusals alert the admins. Grading carries on if the trainee leaves, a server restart during grading leaves the attempt "not graded", and a graded attempt is never graded again. Set the passing bar for a validation run, moved calibration to before the beta, closed the sample answer question as 0/3/5, kept sample answers out of the calibration set (MC.2), added how the result screen gets its image (7.5), and accepted all proposals. |
+| 0.3 | 2026-12-24 | Added no-decision feedback (ND.1, ND.2, T9) to match 0001 and 0004. Automatic retries also cover provider failures and refusals, and refusals alert the admins. Grading carries on if the trainee leaves, a server restart during grading leaves the attempt "not graded", and a graded attempt is never graded again. Set the passing bar for a validation run, moved calibration to before the beta, closed the sample answer question as 0/3/5, kept sample answers out of the calibration set (MC.2), added how the result screen gets its image (7.5), accepted all proposals, settled the open questions (model for the first build, time limits, one more try after an interruption, a limit on trainee retries, the image on a "no decision" result), and set the status to Accepted. |
