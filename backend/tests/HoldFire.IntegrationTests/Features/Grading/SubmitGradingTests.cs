@@ -130,4 +130,23 @@ public class SubmitGradingTests
         Assert.That((await CallsAsync(attemptId))[0].Outcome, Is.EqualTo(GraderCallOutcome.BannedPhrase));
         Assert.That((await ScenarioRun.StoredAsync(attemptId)).Feedback, Is.EqualTo(FakeGraderClient.Feedback));
     }
+
+    [Test]
+    public async Task ARefusalIsLoggedWithoutTheReasoning()
+    {
+        const string reasoning = "Zebra-striped sleeve, right hand rising.";
+
+        factory.Grader.EnqueueFailedRun();
+
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.SubmitAsync(trainee, reasoning: reasoning);
+        var refusals = factory.Logs.Lines
+            .Where(line => line.Event.Name == "GraderRefused" && line.Text.Contains(attemptId.ToString()))
+            .ToList();
+
+        Assert.That((await ScenarioRun.StoredAsync(attemptId)).GradingStatus, Is.EqualTo(GradingStatus.NotGraded));
+        Assert.That(refusals, Has.Count.EqualTo(Grader.MaxCalls));
+        Assert.That(refusals[0].Text, Does.Contain(TestPrompts.Active.Id.ToString()).And.Contain(factory.Grader.ModelId));
+        Assert.That(factory.Logs.Lines.Where(line => line.Text.Contains("Zebra-striped")), Is.Empty);
+    }
 }
