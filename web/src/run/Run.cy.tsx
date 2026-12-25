@@ -69,7 +69,7 @@ describe('Run', () =>
     cy.contains('button', 'Submit').click();
 
     cy.get('@submit').should('have.been.calledOnceWith', 'attempt-1', reasoning);
-    cy.contains('h1', 'Grading your answer').should('be.visible');
+    cy.contains('h1', 'Preparing your result').should('be.visible');
     cy.get('textarea').should('not.be.visible');
     cy.get('@onSubmitted').should('not.have.been.called');
 
@@ -81,11 +81,11 @@ describe('Run', () =>
   {
     mountToReasoning({ submitReasoning: cy.stub().returns(new Promise(() => {})) });
     cy.contains('button', 'Submit').click();
-    cy.contains('h1', 'Grading your answer').should('be.visible');
+    cy.contains('h1', 'Preparing your result').should('be.visible');
 
     hidePage();
 
-    cy.contains('h1', 'Grading your answer').should('be.visible');
+    cy.contains('h1', 'Preparing your result').should('be.visible');
     cy.get('@left').should('not.have.been.called');
   });
 
