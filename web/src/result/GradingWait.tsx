@@ -4,6 +4,9 @@ import ScreenHeading from './ScreenHeading.tsx';
 /** The server counts grading as interrupted from here on, and a scheduled job takes it over (PRD 0005 10.4). */
 export const slowGradingMs = 90_000;
 
+// A returning trainee's submit can be long past, and their result usually loads at once: do not call it slow before it had a chance.
+const minSlowDelayMs = 2_000;
+
 type GradingWaitProps = {
   since: number;
   onLeave?: () => void;
@@ -15,7 +18,7 @@ export default function GradingWait({ since, onLeave }: GradingWaitProps)
 
   useEffect(() =>
   {
-    const timer = setTimeout(() => setSlow(true), Math.max(since + slowGradingMs - Date.now(), 0));
+    const timer = setTimeout(() => setSlow(true), Math.max(since + slowGradingMs - Date.now(), minSlowDelayMs));
 
     return () => clearTimeout(timer);
   }, [since]);

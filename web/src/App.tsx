@@ -4,7 +4,7 @@ import { useApi } from './api/ApiContext.ts';
 import { disclaimerText } from './disclaimer.ts';
 import Result from './result/Result.tsx';
 import ScreenHeading from './result/ScreenHeading.tsx';
-import { forgetSubmittedAttempt, readSubmittedAttempt } from './result/submittedAttempt.ts';
+import { forgetSubmittedAttempt, postponeSubmittedAttempt, readSubmittedAttempt } from './result/submittedAttempt.ts';
 import Run from './run/Run.tsx';
 import DevSignIn from './screens/DevSignIn.tsx';
 import Disclaimer from './screens/Disclaimer.tsx';
@@ -20,11 +20,11 @@ type Screen =
 
 function homeScreen(): Screen
 {
-  const attemptId = readSubmittedAttempt();
+  const submitted = readSubmittedAttempt();
 
-  return attemptId === null
+  return submitted === null
     ? { name: 'library' }
-    : { name: 'result', attemptId, waitingSince: Date.now(), restored: true };
+    : { name: 'result', attemptId: submitted.attemptId, waitingSince: submitted.submittedAt, restored: true };
 }
 
 export default function App()
@@ -36,7 +36,7 @@ export default function App()
 
   function handleMissing(attemptId: string, restored: boolean)
   {
-    forgetSubmittedAttempt();
+    forgetSubmittedAttempt(attemptId);
 
     if (restored)
     {
@@ -50,11 +50,15 @@ export default function App()
     }
   }
 
-  function leaveResult(settled: boolean)
+  function leaveResult(attemptId: string, settled: boolean)
   {
     if (settled)
     {
-      forgetSubmittedAttempt();
+      forgetSubmittedAttempt(attemptId);
+    }
+    else
+    {
+      postponeSubmittedAttempt(attemptId);
     }
 
     showLibrary();
@@ -123,7 +127,7 @@ export default function App()
             waitingSince={screen.waitingSince}
             onMissing={() => handleMissing(screen.attemptId, screen.restored)}
             onSignedOut={showSignIn}
-            onExit={leaveResult} />
+            onExit={(settled) => leaveResult(screen.attemptId, settled)} />
         )}
         {screen.name === 'notReceived' && (
           <section>
