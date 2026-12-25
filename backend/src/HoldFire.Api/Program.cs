@@ -34,6 +34,7 @@ app.MapDevSignInEndpoints(app.Environment);
 app.MapDisclaimerEndpoints();
 app.MapAttemptEndpoints();
 app.MapAttemptImageEndpoints();
+app.MapResultEndpoints();
 app.MapLibraryEndpoints();
 
 app.Run();
