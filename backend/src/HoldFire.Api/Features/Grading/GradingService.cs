@@ -114,6 +114,10 @@ public sealed partial class GradingService(
         {
             LogRefusal(attempt.Id, attempt.ScenarioVersionId, promptVersionId, client.ModelId);
         }
+        else if (call.Outcome != GraderCallOutcome.Valid)
+        {
+            logger.LogWarning("A grader call for attempt {AttemptId} failed: {Outcome}.", attempt.Id, call.Outcome);
+        }
 
         database.GraderCalls.Add(new GraderCall
         {

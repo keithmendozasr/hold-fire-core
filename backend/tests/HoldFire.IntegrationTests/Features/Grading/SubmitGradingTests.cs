@@ -129,6 +129,10 @@ public class SubmitGradingTests
 
         Assert.That((await CallsAsync(attemptId))[0].Outcome, Is.EqualTo(GraderCallOutcome.BannedPhrase));
         Assert.That((await ScenarioRun.StoredAsync(attemptId)).Feedback, Is.EqualTo(FakeGraderClient.Feedback));
+        Assert.That(
+            factory.Logs.Lines.Where(line => line.Text.Contains(attemptId.ToString()) && line.Text.Contains(nameof(GraderCallOutcome.BannedPhrase))),
+            Has.Exactly(1).Items);
+        Assert.That(factory.Logs.Lines.Where(line => line.Text.Contains("legally justified")), Is.Empty);
     }
 
     [Test]
