@@ -196,4 +196,30 @@ public class ResultEndpointsTests
         Assert.That(retry.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(factory.Grader.Requests, Is.Empty);
     }
+
+    [Test]
+    public async Task ThereIsNoResultOrImageBeforeSubmitOrOnceAbandoned()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.CallAsync(trainee, Decision.NoShoot);
+
+        Assert.That(await StatusesAsync(trainee, attemptId), Is.All.EqualTo(HttpStatusCode.NotFound));
+
+        factory.Clock.Advance(AttemptRules.InactivityLimit);
+
+        using var idle = await trainee.GetAsync($"/attempts/{attemptId}");
+
+        Assert.That((await ScenarioRun.StoredAsync(attemptId)).State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(await StatusesAsync(trainee, attemptId), Is.All.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    private static async Task<HttpStatusCode[]> StatusesAsync(
+        TraineeClient trainee,
+        Guid attemptId)
+    {
+        using var result = await trainee.GetAsync($"/attempts/{attemptId}/result");
+        using var image = await trainee.GetAsync($"/attempts/{attemptId}/result/image");
+
+        return [result.StatusCode, image.StatusCode];
+    }
 }
