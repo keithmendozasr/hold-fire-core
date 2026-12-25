@@ -16,7 +16,7 @@ type Screen =
   | { name: 'disclaimer'; schedulingId: string }
   | { name: 'run'; attempt: StartedAttempt }
   | { name: 'result'; attemptId: string; waitingSince: number; restored: boolean }
-  | { name: 'notReceived' };
+  | { name: 'notReceived'; restored: boolean };
 
 function homeScreen(): Screen
 {
@@ -38,16 +38,9 @@ export default function App()
   {
     forgetSubmittedAttempt(attemptId);
 
-    if (restored)
-    {
-      showLibrary();
-    }
-    else
-    {
-      // The attempt may still be running on the server, which would refuse a new start until the inactivity limit.
-      api.left(attemptId);
-      setScreen({ name: 'notReceived' });
-    }
+    // The attempt may still be running on the server, which would refuse a new start until the inactivity limit.
+    api.left(attemptId);
+    setScreen({ name: 'notReceived', restored });
   }
 
   function leaveResult(attemptId: string, settled: boolean)
@@ -132,7 +125,11 @@ export default function App()
         {screen.name === 'notReceived' && (
           <section>
             <ScreenHeading>Your answer was not received</ScreenHeading>
-            <p role="alert">The connection dropped before your answer reached us, so this attempt was not graded.</p>
+            <p role="alert">
+              {screen.restored
+                ? 'We could not find the last answer sent from this browser. It may not have reached us, or it may belong to another account.'
+                : 'The connection dropped before your answer reached us, so this attempt was not graded.'}
+            </p>
             <button type="button" className="button" onClick={showLibrary}>Back to the library</button>
           </section>
         )}
