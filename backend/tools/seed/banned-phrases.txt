@@ -1,6 +1,8 @@
+legal
+legality
+justified
+unjustified
 legally
-legal right
-legal conclusion
 lawful
 lawfully
 unlawful
@@ -10,16 +12,6 @@ illegally
 within the law
 against the law
 self-defense law
-justified use of force
-unjustified use of force
-justified shooting
-unjustified shooting
-justified in shooting
-not justified
-would be justified
-would be unjustified
-was justified
-was unjustified
 justifiable homicide
 be charged
 face charges
