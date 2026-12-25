@@ -115,4 +115,19 @@ public class SubmitGradingTests
 
         return Task.FromResult(reply);
     }
+
+    [Test]
+    public async Task AStoredBannedPhraseFailsTheReply()
+    {
+        factory.Grader.Enqueue(FakeGraderClient.Valid(GraderTask.Grade) with
+        {
+            Text = """{"points_covered":[],"points_missed":[],"score":4,"feedback":"That was legally justified."}""",
+        });
+
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.SubmitAsync(trainee);
+
+        Assert.That((await CallsAsync(attemptId))[0].Outcome, Is.EqualTo(GraderCallOutcome.BannedPhrase));
+        Assert.That((await ScenarioRun.StoredAsync(attemptId)).Feedback, Is.EqualTo(FakeGraderClient.Feedback));
+    }
 }
