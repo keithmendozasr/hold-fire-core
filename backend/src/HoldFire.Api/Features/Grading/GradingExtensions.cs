@@ -44,8 +44,11 @@ public static class GradingExtensions
             GraderProvider.Stub => ActivatorUtilities.CreateInstance<StubGraderClient>(services),
             GraderProvider.Anthropic => ActivatorUtilities.CreateInstance<AnthropicGraderClient>(
                 services,
-                AnthropicGraderClient.CreateSdkClient(options.Value.ApiKey!, new HttpClient())),
+                AnthropicGraderClient.CreateSdkClient(options.Value.ApiKey!, CreateHttpClient())),
             _ => throw new InvalidOperationException("No grader provider is configured."),
         };
     }
+
+    /// <summary>The client lives as long as the process, and a pooled connection never looks its host's address up again.</summary>
+    private static HttpClient CreateHttpClient() => new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
 }
