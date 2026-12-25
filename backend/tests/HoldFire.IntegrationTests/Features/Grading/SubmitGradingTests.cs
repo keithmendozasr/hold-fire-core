@@ -229,4 +229,29 @@ public class SubmitGradingTests
         Assert.That(stored.Feedback, Is.Null);
         Assert.That(stored.Score, Is.Null);
     }
+
+    [TestCase(NoDecisionReason.Pace)]
+    [TestCase(NoDecisionReason.Distraction)]
+    public async Task PaceAndDistractionMakeNoGraderCall(NoDecisionReason reason)
+    {
+        using var trainee = await run.SignInAsync();
+        var stored = await ScenarioRun.StoredAsync(await run.SubmitNoDecisionAsync(trainee, reason));
+
+        Assert.That(stored.GradingStatus, Is.EqualTo(GradingStatus.NotRequired));
+        Assert.That(factory.Grader.Requests, Is.Empty);
+    }
+
+    [Test]
+    public async Task LeavingAtThePickerMakesNoGraderCall()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.MissCallAsync(trainee);
+
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/left");
+        var stored = await ScenarioRun.StoredAsync(attemptId);
+
+        Assert.That(stored.NoDecisionRecordedBySystem, Is.True);
+        Assert.That(stored.GradingStatus, Is.EqualTo(GradingStatus.NotRequired));
+        Assert.That(factory.Grader.Requests, Is.Empty);
+    }
 }
