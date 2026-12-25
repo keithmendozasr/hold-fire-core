@@ -250,6 +250,19 @@ describe('Result', () =>
     cy.get('@onMissing').should('not.have.been.called');
   });
 
+  it('stops saying the answer has not arrived once it can no longer tell', () =>
+  {
+    const getResult = cy.stub();
+
+    getResult.onFirstCall().rejects(new ApiError(404, null));
+    getResult.rejects(new TypeError('Failed to fetch'));
+    mount({ getResult });
+
+    cy.contains('We have not received your answer yet').should('be.visible');
+    cy.contains('We have not received your answer yet').should('not.exist');
+    cy.contains('h1', 'Preparing your result').should('be.visible');
+  });
+
   it('reports an attempt still unknown 10 seconds after it was sent', () =>
   {
     mount({ getResult: cy.stub().rejects(new ApiError(404, null)) }, Date.now() - 10_000);

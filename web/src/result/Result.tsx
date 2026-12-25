@@ -66,7 +66,7 @@ export default function Result({ attemptId, waitingSince, submitGraceMs, onMissi
       setNotFoundYet(false);
       setResult(latest);
     },
-    onNotFoundYet: () => setNotFoundYet(true),
+    onNoResultYet: setNotFoundYet,
     onFailed: handleFailure,
   });
 
