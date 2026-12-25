@@ -12,16 +12,18 @@ type ResultPolling = {
   since: number;
   submitGraceMs: number;
   onResult: (result: AttemptResult) => void;
-  onNotFoundYet: () => void;
+
+  /** The last request gave no result, and another follows. */
+  onNoResultYet: (notFound: boolean) => void;
   onFailed: (failure: unknown) => void;
 };
 
 /** Asks for the result until it is no longer pending. The next request waits for the last one, so they never overlap. */
-export function useResultPolling({ attemptId, active, since, submitGraceMs, onResult, onNotFoundYet, onFailed }: ResultPolling)
+export function useResultPolling({ attemptId, active, since, submitGraceMs, onResult, onNoResultYet, onFailed }: ResultPolling)
 {
   const api = useApi();
   const handleResult = useEffectEvent(onResult);
-  const handleNotFoundYet = useEffectEvent(onNotFoundYet);
+  const handleNoResultYet = useEffectEvent(onNoResultYet);
   const handleFailure = useEffectEvent(onFailed);
 
   useEffect(() =>
@@ -66,13 +68,9 @@ export function useResultPolling({ attemptId, active, since, submitGraceMs, onRe
 
         const maybeNotStoredYet = failure instanceof ApiError && failure.status === 404 && Date.now() - since < submitGraceMs;
 
-        if (maybeNotStoredYet)
-        {
-          handleNotFoundYet();
-        }
-
         if (outcomeUnknown(failure) || maybeNotStoredYet)
         {
+          handleNoResultYet(maybeNotStoredYet);
           checkAgain();
         }
         else
