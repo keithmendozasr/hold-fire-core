@@ -4,11 +4,21 @@ Core of Hold Fire, a web-based app for training shoot/no-shoot decisions.
 
 ## Repository layout
 
-- `backend/`: the .NET backend: the API and the attempt sweep job (`src/`), their tests (`tests/`), the solution and SDK settings, the Dockerfile for the backend images, and the development seed data (`tools/seed/`). Run `dotnet` commands from here.
+- `backend/`: the .NET backend: the API and the sweep job (`src/`), their tests (`tests/`), the solution and SDK settings, the Dockerfile for the backend images, and the development seed data (`tools/seed/`). Run `dotnet` commands from here.
 - `web/`: the trainee web app (React, built and served by its own nginx container, ADR 0003). Run `npm` commands from here.
 - `site/`: the public landing page, deployed on its own to GitHub Pages.
 - `docs/`: product requirements (`prd/`) and architecture decisions (`adr/`).
 - `docker-compose.yaml`: the whole local stack, with no cloud account needed. Start it from the repository root with `docker compose up --build`.
+
+## Grading locally
+
+The local stack grades with a stub that gives every answer the same score, so it needs no account. These environment variables change what `docker compose up` and `docker compose run --rm sweep` use:
+
+- `HOLDFIRE_GRADER_PROVIDER=Anthropic` with `HOLDFIRE_GRADER_API_KEY` set to a Claude API key grades with the real model. Each grade is a paid API call, and the submitted reasoning is sent to Anthropic.
+- `HOLDFIRE_STUB_STOP=Refused` makes every stub answer fail, to see a "not graded" attempt.
+- `HOLDFIRE_STUB_DELAY=00:00:05` makes the stub wait before it answers, to see the page's wait state.
+
+The grading prompt and the banned phrases are files in `backend/tools/seed/`, loaded by the seed step.
 
 ## License
 
