@@ -35,6 +35,7 @@ export default function Result({ attemptId, waitingSince, submitGraceMs, onMissi
   const [since, setSince] = useState(waitingSince);
   const [retrying, setRetrying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [notFoundYet, setNotFoundYet] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const waiting = retrying || result === null || result.gradingStatus === 'Pending';
@@ -60,7 +61,12 @@ export default function Result({ attemptId, waitingSince, submitGraceMs, onMissi
     active: waiting && !retrying && error === null,
     since,
     submitGraceMs,
-    onResult: setResult,
+    onResult: (latest) =>
+    {
+      setNotFoundYet(false);
+      setResult(latest);
+    },
+    onNotFoundYet: () => setNotFoundYet(true),
     onFailed: handleFailure,
   });
 
@@ -111,7 +117,7 @@ export default function Result({ attemptId, waitingSince, submitGraceMs, onMissi
 
     if (waiting)
     {
-      return <GradingWait key={since} since={since} onLeave={() => onExit(false)} />;
+      return <GradingWait key={since} since={since} notFoundYet={notFoundYet} onLeave={() => onExit(false)} />;
     }
 
     return (

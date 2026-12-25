@@ -9,10 +9,11 @@ const minSlowDelayMs = 2_000;
 
 type GradingWaitProps = {
   since: number;
+  notFoundYet?: boolean;
   onLeave?: () => void;
 };
 
-export default function GradingWait({ since, onLeave }: GradingWaitProps)
+export default function GradingWait({ since, notFoundYet = false, onLeave }: GradingWaitProps)
 {
   const [slow, setSlow] = useState(false);
 
@@ -26,11 +27,12 @@ export default function GradingWait({ since, onLeave }: GradingWaitProps)
   return (
     <section>
       <ScreenHeading>Preparing your result</ScreenHeading>
-      <p>This usually takes a few seconds. It carries on even if you leave this page.</p>
+      {!notFoundYet && <p>This usually takes a few seconds. It carries on even if you leave this page.</p>}
       <p role="status">
-        {slow && 'This is taking longer than usual. You can wait here, or open Hold Fire again later in this browser to see your result.'}
+        {notFoundYet && 'We have not received your answer yet. It may still be on its way. If you leave now, you may not be able to start this scenario again for a few minutes.'}
+        {slow && !notFoundYet && 'This is taking longer than usual. You can wait here, or open Hold Fire again later in this browser to see your result.'}
       </p>
-      {slow && onLeave && (
+      {(slow || notFoundYet) && onLeave && (
         <button type="button" className="button" onClick={onLeave}>Back to the library</button>
       )}
     </section>
