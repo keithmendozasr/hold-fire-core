@@ -9,10 +9,15 @@ unlawful
 unlawfully
 illegal
 illegally
+illegality
 within the law
 against the law
 self-defense law
-justifiable homicide
+justifiable
+justifiably
+unjustifiable
+unjustifiably
+justification
 be charged
 face charges
 criminal charges
