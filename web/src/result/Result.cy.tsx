@@ -1,14 +1,12 @@
 import { attemptResult, fakeApi } from '../../cypress/support/fakeApi.ts';
+import { serveImages } from '../../cypress/support/serveImages.ts';
 import { ApiError } from '../api/client.ts';
 import Result from './Result.tsx';
 
-// The page replaces an image that fails to load with a message, so the image has to load for real.
-const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-
 describe('Result', () =>
 {
-  beforeEach(() =>
-    cy.intercept('/api/attempts/*/result/image', { headers: { 'Content-Type': 'image/png' }, body: Cypress.Buffer.from(pixel, 'base64').buffer }));
+  // The page replaces an image that fails to load with a message.
+  beforeEach(() => serveImages());
 
   const mount = (overrides: Parameters<typeof fakeApi>[0] = {}) =>
     cy.mountWithApi(
