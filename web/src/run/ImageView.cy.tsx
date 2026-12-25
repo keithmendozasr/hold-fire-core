@@ -11,7 +11,7 @@ describe('ImageView', () =>
     // Held open, so the only load event is the one a test fires.
     cy.intercept('GET', '/api/attempts/*/image*', { delay: 60_000, body: '' });
 
-    api = fakeApi();
+    api = fakeApi({ imageSrc: (imageUrl) => `/api${imageUrl}` });
 
     cy.mountWithApi(
       <ImageView

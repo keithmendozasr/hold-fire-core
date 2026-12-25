@@ -1,8 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import type { Decision } from '../api/client.ts';
+import { decisionLabels } from './decisionLabels.ts';
 import { reasoningMaxLength, reasoningMinLength, textLength } from './textRules.ts';
-
-const decisionLabels: Record<Decision, string> = { Shoot: 'Shoot', NoShoot: 'No Shoot' };
 
 const formatCount = (count: number) => count.toLocaleString('en-US');
 
