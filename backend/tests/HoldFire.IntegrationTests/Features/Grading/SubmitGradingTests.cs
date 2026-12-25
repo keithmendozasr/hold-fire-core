@@ -149,4 +149,34 @@ public class SubmitGradingTests
         Assert.That(refusals[0].Text, Does.Contain(TestPrompts.Active.Id.ToString()).And.Contain(factory.Grader.ModelId));
         Assert.That(factory.Logs.Lines.Where(line => line.Text.Contains("Zebra-striped")), Is.Empty);
     }
+
+    [Test]
+    public async Task AnAttemptIsGradedAfterItsTraineeDisconnects()
+    {
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<GraderReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        factory.Grader.Enqueue(token =>
+        {
+            asked.SetResult();
+
+            return answer.Task.WaitAsync(token);
+        });
+
+        using var trainee = await run.SignInAsync();
+        using var browser = new CancellationTokenSource();
+        var attemptId = await run.CallAsync(trainee, Decision.NoShoot);
+        var submit = trainee.PostAsync($"/attempts/{attemptId}/reasoning", new ReasoningRequest(ScenarioRun.Reasoning), browser.Token);
+
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await browser.CancelAsync();
+        answer.SetResult(FakeGraderClient.Valid(GraderTask.Grade));
+
+        // The test server reports the disconnect to the client only once the request has ended.
+        Assert.That(async () => await submit.WaitAsync(TimeSpan.FromSeconds(10)), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(
+            async () => (await ScenarioRun.StoredAsync(attemptId)).GradingStatus,
+            Is.EqualTo(GradingStatus.Graded).After(10_000, 50));
+        Assert.That(factory.Grader.Requests, Has.Count.EqualTo(1));
+    }
 }
