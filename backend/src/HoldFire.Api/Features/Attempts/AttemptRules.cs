@@ -1,4 +1,5 @@
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Grading;
 
 namespace HoldFire.Api.Features.Attempts;
 
@@ -319,5 +320,10 @@ public static class AttemptRules
     {
         attempt.State = state;
         attempt.EndedAt = at;
+
+        if (state != AttemptState.Abandoned)
+        {
+            GradingRules.Request(attempt, at);
+        }
     }
 }
