@@ -7,13 +7,13 @@ describe('App', () =>
 {
   const mount = (overrides: Parameters<typeof fakeApi>[0] = {}) => cy.mountWithApi(<App />, fakeApi(overrides));
 
-  const expectRemembered = (attemptId: string | null) => cy.then(() => expect(readSubmittedAttempt()).to.equal(attemptId));
+  const expectRemembered = (attemptId: string | null) => cy.then(() => expect(readSubmittedAttempt()?.attemptId ?? null).to.equal(attemptId));
 
   beforeEach(() => localStorage.clear());
 
   it('comes back to the last submitted attempt, and forgets it once its result has been seen', () =>
   {
-    rememberSubmittedAttempt('attempt-1');
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() });
     mount();
 
     cy.contains('.score', '4 out of 5').should('be.visible');
@@ -29,7 +29,7 @@ describe('App', () =>
   {
     const notGraded = attemptResult({ gradingStatus: 'NotGraded', score: null, feedback: null, canRetryGrading: true });
 
-    rememberSubmittedAttempt('attempt-1');
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() });
     mount({ getResult: cy.stub().resolves(notGraded) });
 
     cy.contains('button', 'Back to the library').click();
@@ -44,7 +44,7 @@ describe('App', () =>
 
     getResult.onFirstCall().rejects(new ApiError(401, null));
     getResult.resolves(attemptResult());
-    rememberSubmittedAttempt('attempt-1');
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() });
     mount({ getResult });
 
     cy.contains('h1', 'Sign in').should('be.visible');
@@ -57,7 +57,7 @@ describe('App', () =>
 
   it('opens the library when the remembered attempt is not this trainee\'s', () =>
   {
-    rememberSubmittedAttempt('attempt-1');
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() });
     mount({ getResult: cy.stub().rejects(new ApiError(404, null)) });
 
     cy.contains('h1', 'Library').should('be.visible');
@@ -74,7 +74,7 @@ describe('App', () =>
 
   it('shows the disclaimer once on the result screen', () =>
   {
-    rememberSubmittedAttempt('attempt-1');
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() });
     mount();
 
     cy.contains('.score', '4 out of 5').should('be.visible');

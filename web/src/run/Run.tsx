@@ -66,7 +66,7 @@ export default function Run({ attempt, onSubmitted, onExit }: RunProps)
     const sentAt = Date.now();
 
     setSubmittedAt(sentAt);
-    rememberSubmittedAttempt(attempt.id);
+    rememberSubmittedAttempt({ attemptId: attempt.id, submittedAt: sentAt });
 
     try
     {
@@ -82,7 +82,7 @@ export default function Run({ attempt, onSubmitted, onExit }: RunProps)
         return;
       }
 
-      forgetSubmittedAttempt();
+      forgetSubmittedAttempt(attempt.id);
       setSubmittedAt(null);
 
       if (failure instanceof ApiError && failure.status === 400)
