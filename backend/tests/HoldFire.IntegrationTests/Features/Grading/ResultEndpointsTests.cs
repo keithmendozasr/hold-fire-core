@@ -90,4 +90,32 @@ public class ResultEndpointsTests
         Assert.That(await image.Content.ReadAsByteArrayAsync(), Is.EqualTo(FakeMediaStore.Image));
         Assert.That(image.Headers.CacheControl?.NoStore, Is.True);
     }
+
+    [Test]
+    public async Task ANotGradedAttemptCanBeGradedAgainWithoutRedoingTheScenario()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await NotGradedAsync(trainee);
+        var before = await ResultAsync(trainee, attemptId);
+
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/grading");
+        var after = await ReadAsync(response);
+
+        Assert.That(before.GradingStatus, Is.EqualTo(GradingStatus.NotGraded));
+        Assert.That(before.CanRetryGrading, Is.True);
+        Assert.That(after.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(after.Score, Is.EqualTo(FakeGraderClient.Score));
+    }
+
+    [Test]
+    public async Task AGradedAttemptCannotBeGradedAgain()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.SubmitAsync(trainee);
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/grading");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await RefusalAsync(response), Is.EqualTo("GradingNotRetryable"));
+        Assert.That(factory.Grader.Requests, Has.Count.EqualTo(1));
+    }
 }
