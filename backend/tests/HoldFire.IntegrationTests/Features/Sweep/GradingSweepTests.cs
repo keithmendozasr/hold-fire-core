@@ -98,4 +98,30 @@ public class GradingSweepTests
         Assert.That((await ScenarioRun.StoredAsync(attemptId)).GradingStatus, Is.EqualTo(GradingStatus.Pending));
         Assert.That(factory.Grader.Requests, Is.Empty);
     }
+
+    [Test]
+    public async Task AFailedScheduledTryEndsAsNotGraded()
+    {
+        var attemptId = await InterruptedAsync();
+
+        factory.Grader.EnqueueFailedRun();
+        factory.Clock.Advance(GradingRules.InterruptedAfter);
+        await SweepAsync();
+
+        Assert.That((await ScenarioRun.StoredAsync(attemptId)).GradingStatus, Is.EqualTo(GradingStatus.NotGraded));
+    }
+
+    [Test]
+    public async Task AnInterruptedScheduledTryIsNotTriedAgain()
+    {
+        var attemptId = await InterruptedAsync(GradingTrigger.Scheduled);
+
+        factory.Clock.Advance(GradingRules.InterruptedAfter);
+
+        var result = await SweepAsync();
+
+        Assert.That(result, Is.EqualTo(new GradingSweepResult(0, 1, 0, 0)));
+        Assert.That((await ScenarioRun.StoredAsync(attemptId)).GradingStatus, Is.EqualTo(GradingStatus.NotGraded));
+        Assert.That(factory.Grader.Requests, Is.Empty);
+    }
 }
