@@ -1,10 +1,13 @@
 import { useEffect, useEffectEvent } from 'react';
-import { outcomeUnknown, type AttemptResult } from '../api/client.ts';
+import { ApiError, outcomeUnknown, type AttemptResult } from '../api/client.ts';
 import { useApi } from '../api/ApiContext.ts';
 import { slowGradingMs } from './GradingWait.tsx';
 
 const pollIntervalMs = 2_000;
 const slowPollIntervalMs = 10_000;
+
+// When the connection drops, the page can ask for the result before the server has stored the submit.
+const submitGraceMs = 10_000;
 
 type ResultPolling = {
   attemptId: string;
@@ -61,7 +64,9 @@ export function useResultPolling({ attemptId, active, since, onResult, onFailed 
           return;
         }
 
-        if (outcomeUnknown(failure))
+        const maybeNotStoredYet = failure instanceof ApiError && failure.status === 404 && Date.now() - since < submitGraceMs;
+
+        if (outcomeUnknown(failure) || maybeNotStoredYet)
         {
           checkAgain();
         }
