@@ -59,4 +59,35 @@ public class ResultEndpointsTests
 
     private static async Task<string?> RefusalAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ProblemDetails>(TraineeClient.Json))!.Extensions["code"]?.ToString();
+
+    [Test]
+    public async Task AGradedResultHasOnlyWhatTheTraineeMaySee()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.SubmitAsync(trainee);
+        using var response = await trainee.GetAsync($"/attempts/{attemptId}/result");
+        var body = await response.Content.ReadAsStringAsync();
+        var result = await ReadAsync(response);
+
+        Assert.That(result.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(result.Decision, Is.EqualTo(Decision.NoShoot));
+        Assert.That(result.Score, Is.EqualTo(FakeGraderClient.Score));
+        Assert.That(result.Feedback, Is.EqualTo(FakeGraderClient.Feedback));
+        Assert.That(result.CanRetryGrading, Is.False);
+        Assert.That(body, Does.Not.Contain("the hands").And.Not.Contain("the exit"));
+        Assert.That(body, Does.Not.Contain(factory.Grader.ModelId).And.Not.Contain(TestPrompts.Active.Id.ToString()));
+    }
+
+    [Test]
+    public async Task TheOwnerReachesTheResultAndItsImageFromANewSession()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.SubmitAsync(trainee);
+        using var laterSession = await TraineeClient.SignInAsync(factory, trainee.AccountId);
+        var result = await ResultAsync(laterSession, attemptId);
+        using var image = await laterSession.GetAsync(result.ImageUrl);
+
+        Assert.That(await image.Content.ReadAsByteArrayAsync(), Is.EqualTo(FakeMediaStore.Image));
+        Assert.That(image.Headers.CacheControl?.NoStore, Is.True);
+    }
 }
