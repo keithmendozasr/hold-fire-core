@@ -9,6 +9,7 @@ import { useResultPolling } from './useResultPolling.ts';
 
 const retryRefusals: Partial<Record<string, string>> = {
   GradingNotRetryable: 'This attempt is already graded, or is being graded now.',
+  ConcurrentUpdate: 'The attempt changed while we asked for a grade. Try again.',
   GradingRetryLimitReached: 'You have used today\'s grading retries for this attempt.',
 };
 
@@ -96,7 +97,10 @@ export default function Result({ attemptId, waitingSince, onMissing, onSignedOut
         <section>
           <ScreenHeading>Something went wrong</ScreenHeading>
           <p role="alert" className="error">{error}</p>
-          <button type="button" className="button" onClick={() => onExit(true)}>Back to the library</button>
+          <div className="actions">
+            <button type="button" className="button primary" onClick={() => setError(null)}>Try again</button>
+            <button type="button" className="button" onClick={() => onExit(false)}>Back to the library</button>
+          </div>
         </section>
       );
     }
