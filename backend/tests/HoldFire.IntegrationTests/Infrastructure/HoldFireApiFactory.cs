@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace HoldFire.IntegrationTests.Infrastructure;
@@ -23,6 +24,8 @@ public sealed class HoldFireApiFactory(
 
     public FakeGraderClient Grader { get; } = new();
 
+    public CapturedLogs Logs { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
@@ -34,6 +37,7 @@ public sealed class HoldFireApiFactory(
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IMediaStore, FakeMediaStore>();
             services.AddSingleton<IGraderClient>(Grader);
+            services.AddSingleton<ILoggerProvider>(Logs);
             services
                 .AddDataProtection()
                 .UseEphemeralDataProtectionProvider();

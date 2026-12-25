@@ -51,15 +51,20 @@ public sealed class TraineeClient : IDisposable
 
     public Task<HttpResponseMessage> PostAsync(
         string path,
-        object? body = null) =>
-        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = body is null ? null : JsonContent.Create(body, options: Json) });
+        object? body = null,
+        CancellationToken cancellationToken = default) =>
+        SendAsync(
+            new HttpRequestMessage(HttpMethod.Post, path) { Content = body is null ? null : JsonContent.Create(body, options: Json) },
+            cancellationToken);
 
     public void Dispose() => http.Dispose();
 
-    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request)
+    private Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken = default)
     {
         request.Headers.Add("Cookie", cookie);
 
-        return http.SendAsync(request);
+        return http.SendAsync(request, cancellationToken);
     }
 }
