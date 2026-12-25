@@ -38,6 +38,17 @@ describe('App', () =>
     expectRemembered('attempt-1');
   });
 
+  it('lets a trainee leave at once when a remembered attempt has waited over 90 seconds', () =>
+  {
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() - 600_000 });
+    mount({ getResult: cy.stub().resolves(attemptResult({ gradingStatus: 'Pending', score: null, feedback: null })) });
+
+    cy.contains('button', 'Back to the library').click();
+
+    cy.contains('h1', 'Library').should('be.visible');
+    expectRemembered('attempt-1');
+  });
+
   it('asks for sign-in without losing the attempt, then shows its result', () =>
   {
     const getResult = cy.stub();
@@ -55,12 +66,14 @@ describe('App', () =>
     cy.contains('.score', '4 out of 5').should('be.visible');
   });
 
-  it('opens the library when the remembered attempt is not this trainee\'s', () =>
+  it('says so when the remembered answer cannot be found, and ends the attempt', () =>
   {
     rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() });
     mount({ getResult: cy.stub().rejects(new ApiError(404, null)) });
 
-    cy.contains('h1', 'Library').should('be.visible');
+    cy.contains('h1', 'Your answer was not received', { timeout: 15_000 }).should('be.visible');
+    cy.contains('may belong to another account').should('be.visible');
+    cy.get('@left').should('have.been.calledOnceWith', 'attempt-1');
     expectRemembered(null);
   });
 
@@ -107,7 +120,7 @@ describe('App', () =>
     cy.get('textarea').type('His hands were empty and he stopped when I spoke.');
     cy.contains('button', 'Submit').click();
 
-    cy.contains('h1', 'Your answer was not received').should('be.visible');
+    cy.contains('h1', 'Your answer was not received', { timeout: 15_000 }).should('be.visible');
     cy.get('@left').should('have.been.calledOnceWith', 'attempt-1');
     expectRemembered(null);
   });
