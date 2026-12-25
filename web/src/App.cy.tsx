@@ -1,5 +1,6 @@
-import { fakeApi } from '../cypress/support/fakeApi.ts';
+import { attemptResult, fakeApi } from '../cypress/support/fakeApi.ts';
 import { serveImages } from '../cypress/support/serveImages.ts';
+import { ApiError } from './api/client.ts';
 import App from './App.tsx';
 import { readSubmittedAttempt, rememberSubmittedAttempt } from './result/submittedAttempt.ts';
 
@@ -27,5 +28,61 @@ describe('App', () =>
 
     cy.contains('h1', 'Library').should('be.visible');
     expectRemembered(null);
+  });
+
+  it('still remembers an attempt that was not graded, so it can be graded later', () =>
+  {
+    const notGraded = attemptResult({ gradingStatus: 'NotGraded', score: null, feedback: null, canRetryGrading: true });
+
+    rememberSubmittedAttempt('attempt-1');
+    mount({ getResult: cy.stub().resolves(notGraded) });
+
+    cy.contains('button', 'Back to the library').click();
+
+    cy.contains('h1', 'Library').should('be.visible');
+    expectRemembered('attempt-1');
+  });
+
+  it('asks for sign-in without losing the attempt, then shows its result', () =>
+  {
+    const getResult = cy.stub();
+
+    getResult.onFirstCall().rejects(new ApiError(401, null));
+    getResult.resolves(attemptResult());
+    rememberSubmittedAttempt('attempt-1');
+    mount({ getResult });
+
+    cy.contains('h1', 'Sign in').should('be.visible');
+    expectRemembered('attempt-1');
+
+    cy.contains('button', 'Sign in as a new trainee').click();
+
+    cy.contains('.score', '4 out of 5').should('be.visible');
+  });
+
+  it('opens the library when the remembered attempt is not this trainee\'s', () =>
+  {
+    rememberSubmittedAttempt('attempt-1');
+    mount({ getResult: cy.stub().rejects(new ApiError(404, null)) });
+
+    cy.contains('h1', 'Library').should('be.visible');
+    expectRemembered(null);
+  });
+
+  it('opens the library when the browser blocks storage', () =>
+  {
+    cy.stub(Storage.prototype, 'getItem').throws(new DOMException('Blocked', 'SecurityError'));
+    mount();
+
+    cy.contains('h1', 'Library').should('be.visible');
+  });
+
+  it('shows the disclaimer once on the result screen', () =>
+  {
+    rememberSubmittedAttempt('attempt-1');
+    mount();
+
+    cy.contains('.score', '4 out of 5').should('be.visible');
+    cy.get('p:contains("It is not legal advice")').should('have.length', 1);
   });
 });
