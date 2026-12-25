@@ -20,6 +20,12 @@ The local stack grades with a stub that gives every answer the same score, so it
 
 The grading prompt and the banned phrases are files in `backend/tools/seed/`, loaded by the seed step.
 
+`dotnet test` skips the prompt injection tests, which call the real model. To run them, from `backend/`:
+
+```sh
+HOLDFIRE_RUN_LLM_TESTS=1 HOLDFIRE_GRADER_API_KEY=<key> dotnet test --project tests/HoldFire.LlmTests
+```
+
 ## License
 
 SPDX-License-Identifier: BUSL-1.1
