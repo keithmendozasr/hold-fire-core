@@ -118,4 +118,25 @@ public class ResultEndpointsTests
         Assert.That(await RefusalAsync(response), Is.EqualTo("GradingNotRetryable"));
         Assert.That(factory.Grader.Requests, Has.Count.EqualTo(1));
     }
+
+    [Test]
+    public async Task AFourthRetryInADayIsRefused()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await NotGradedAsync(trainee);
+
+        for (var retry = 1; retry <= GradingRules.TraineeRetriesPerDay; retry++)
+        {
+            factory.Grader.EnqueueFailedRun();
+
+            using var allowed = await trainee.PostAsync($"/attempts/{attemptId}/grading");
+
+            Assert.That((await ReadAsync(allowed)).CanRetryGrading, Is.EqualTo(retry < GradingRules.TraineeRetriesPerDay));
+        }
+
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/grading");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
+        Assert.That(await RefusalAsync(response), Is.EqualTo("GradingRetryLimitReached"));
+    }
 }
