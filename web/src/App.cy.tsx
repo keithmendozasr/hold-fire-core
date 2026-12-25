@@ -1,5 +1,4 @@
 import { attemptResult, fakeApi } from '../cypress/support/fakeApi.ts';
-import { serveImages } from '../cypress/support/serveImages.ts';
 import { ApiError } from './api/client.ts';
 import App from './App.tsx';
 import { readSubmittedAttempt, rememberSubmittedAttempt } from './result/submittedAttempt.ts';
@@ -10,11 +9,7 @@ describe('App', () =>
 
   const expectRemembered = (attemptId: string | null) => cy.then(() => expect(readSubmittedAttempt()).to.equal(attemptId));
 
-  beforeEach(() =>
-  {
-    localStorage.clear();
-    serveImages();
-  });
+  beforeEach(() => localStorage.clear());
 
   it('comes back to the last submitted attempt, and forgets it once its result has been seen', () =>
   {

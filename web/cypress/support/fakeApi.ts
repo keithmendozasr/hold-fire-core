@@ -1,5 +1,8 @@
 import type { ApiClient, AttemptResult } from '../../src/api/client.ts';
 
+// Inline, because an image request answered by cy.intercept now and then fails, and the app reacts to a failed image.
+const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 /** A graded right call; a spec overrides what it checks. */
 export const attemptResult = (overrides: Partial<AttemptResult> = {}): AttemptResult => ({
   attemptId: 'attempt-1',
@@ -30,7 +33,7 @@ export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient
     retryGrading: cy.stub().as('retryGrading').resolves(attemptResult()),
     activity: cy.stub().as('activity').resolves(),
     left: cy.stub().as('left'),
-    imageSrc: (imageUrl: string) => `/api${imageUrl}`,
+    imageSrc: cy.stub().as('imageSrc').returns(pixel),
     ...overrides,
   };
 }
