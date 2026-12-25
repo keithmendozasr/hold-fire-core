@@ -179,4 +179,30 @@ public class SubmitGradingTests
             Is.EqualTo(GradingStatus.Graded).After(10_000, 50));
         Assert.That(factory.Grader.Requests, Has.Count.EqualTo(1));
     }
+
+    [Test]
+    public async Task ARunThatWasReplacedDoesNotStoreItsResult()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await run.CallAsync(trainee, Decision.NoShoot);
+
+        factory.Grader.Enqueue(async _ =>
+        {
+            await using var database = PostgresDatabase.CreateContext();
+            var attempt = await database.Attempts.SingleAsync(a => a.Id == attemptId);
+
+            GradingService.Begin(database, attempt, GradingTrigger.Scheduled, factory.Clock.GetUtcNow());
+            await database.SaveChangesAsync();
+
+            return FakeGraderClient.Valid(GraderTask.Grade);
+        });
+
+        using var response = await trainee.PostAsync($"/attempts/{attemptId}/reasoning", new ReasoningRequest(ScenarioRun.Reasoning));
+        var stored = await ScenarioRun.StoredAsync(attemptId);
+
+        Assert.That(stored.GradingStatus, Is.EqualTo(GradingStatus.Pending));
+        Assert.That(stored.GradingTrigger, Is.EqualTo(GradingTrigger.Scheduled));
+        Assert.That(stored.Score, Is.Null);
+        Assert.That(await CallsAsync(attemptId), Has.Count.EqualTo(1));
+    }
 }
