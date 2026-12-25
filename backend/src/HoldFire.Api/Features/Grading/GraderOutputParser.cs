@@ -31,8 +31,9 @@ public static class GraderOutputParser
                 _ => throw new ArgumentOutOfRangeException(nameof(task), task, null),
             };
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
+            // Reading a name or a string throws InvalidOperationException on an escaped unpaired surrogate, which JSON's grammar allows.
             return null;
         }
     }
@@ -99,16 +100,8 @@ public static class GraderOutputParser
             return null;
         }
 
-        try
-        {
-            var text = AttemptTextRules.Normalize(value.GetString());
+        var text = AttemptTextRules.Normalize(value.GetString());
 
-            return AttemptTextRules.IsStorable(text) ? text : null;
-        }
-        catch (InvalidOperationException)
-        {
-            // GetString throws on an escaped unpaired surrogate, which JSON's grammar allows.
-            return null;
-        }
+        return AttemptTextRules.IsStorable(text) ? text : null;
     }
 }

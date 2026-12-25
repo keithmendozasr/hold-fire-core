@@ -61,6 +61,10 @@ public class GraderOutputParserTests
         Assert.That(GraderOutputParser.Parse(GraderTask.Grade, Grade(feedback: feedback)), Is.Null);
 
     [Test]
+    public void AFieldNameThatIsNotValidTextIsRefused() =>
+        Assert.That(GraderOutputParser.Parse(GraderTask.Feedback, """{"\ud800":"Look at the hands first."}"""), Is.Null);
+
+    [Test]
     public void NoDecisionFeedbackIsRead() =>
         Assert.That(
             GraderOutputParser.Parse(GraderTask.Feedback, """{"feedback":"Look at the hands first."}"""),
