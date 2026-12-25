@@ -12,7 +12,10 @@ describe('Run', () =>
 
   const mount = (overrides: Parameters<typeof fakeApi>[0] = {}) =>
     cy.mountWithApi(
-      <Run attempt={{ id: 'attempt-1', contextText: 'A car stops at a red light.' }} onExit={cy.stub().as('onExit')} />,
+      <Run
+        attempt={{ id: 'attempt-1', contextText: 'A car stops at a red light.' }}
+        onSubmitted={cy.stub().as('onSubmitted')}
+        onExit={cy.stub().as('onExit')} />,
       fakeApi(overrides));
 
   // The fake visibilityState is an own property shadowing Document.prototype's getter; deleting it restores the real one.
