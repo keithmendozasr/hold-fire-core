@@ -91,7 +91,7 @@ describe('Result', () =>
 
     cy.contains('button', 'Try grading again').click();
 
-    cy.contains('h1', 'Grading your answer').should('be.visible');
+    cy.contains('h1', 'Preparing your result').should('be.visible');
     cy.get('@result').should('have.been.calledOnce');
   });
 
@@ -171,7 +171,7 @@ describe('Result', () =>
     cy.clock();
     mount({ getResult });
 
-    cy.contains('h1', 'Grading your answer').should('be.visible').and('be.focused');
+    cy.contains('h1', 'Preparing your result').should('be.visible').and('be.focused');
     cy.get('@result').should('have.been.calledOnce');
     cy.tick(1_999);
     cy.get('@result').should('have.been.calledOnce');
@@ -207,7 +207,7 @@ describe('Result', () =>
     cy.clock();
     mount({ getResult: resolvesTo({ gradingStatus: 'Pending', score: null, feedback: null }) });
 
-    cy.contains('h1', 'Grading your answer').should('be.visible');
+    cy.contains('h1', 'Preparing your result').should('be.visible');
     cy.tick(89_999);
     cy.contains('longer than usual').should('not.exist');
     cy.tick(1);

@@ -25,8 +25,8 @@ export default function GradingWait({ since, onLeave }: GradingWaitProps)
 
   return (
     <section>
-      <ScreenHeading>Grading your answer</ScreenHeading>
-      <p>This usually takes a few seconds. Grading carries on even if you leave this page.</p>
+      <ScreenHeading>Preparing your result</ScreenHeading>
+      <p>This usually takes a few seconds. It carries on even if you leave this page.</p>
       <p role="status">
         {slow && 'This is taking longer than usual. You can wait here, or open Hold Fire again later in this browser to see your result.'}
       </p>
