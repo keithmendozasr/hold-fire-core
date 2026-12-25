@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ApiError, type StartedAttempt } from './api/client.ts';
+import { ApiError, gradingTimeoutMs, type StartedAttempt } from './api/client.ts';
 import { useApi } from './api/ApiContext.ts';
 import { disclaimerText } from './disclaimer.ts';
 import Result from './result/Result.tsx';
@@ -9,6 +9,8 @@ import Run from './run/Run.tsx';
 import DevSignIn from './screens/DevSignIn.tsx';
 import Disclaimer from './screens/Disclaimer.tsx';
 import Library from './screens/Library.tsx';
+
+const droppedSubmitGraceMs = 10_000;
 
 type Screen =
   | { name: 'signIn' }
@@ -118,6 +120,7 @@ export default function App()
             key={screen.attemptId}
             attemptId={screen.attemptId}
             waitingSince={screen.waitingSince}
+            submitGraceMs={screen.restored ? gradingTimeoutMs : droppedSubmitGraceMs}
             onMissing={() => handleMissing(screen.attemptId, screen.restored)}
             onSignedOut={showSignIn}
             onExit={(settled) => leaveResult(screen.attemptId, settled)} />

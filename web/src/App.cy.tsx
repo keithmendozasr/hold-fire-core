@@ -66,12 +66,25 @@ describe('App', () =>
     cy.contains('.score', '4 out of 5').should('be.visible');
   });
 
+  it('does not end a remembered attempt whose answer may still be on its way', () =>
+  {
+    const getResult = cy.stub();
+
+    getResult.onFirstCall().rejects(new ApiError(404, null));
+    getResult.resolves(attemptResult());
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() - 15_000 });
+    mount({ getResult });
+
+    cy.contains('.score', '4 out of 5').should('be.visible');
+    cy.get('@left').should('not.have.been.called');
+  });
+
   it('says so when the remembered answer cannot be found, and ends the attempt', () =>
   {
-    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() });
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() - 110_000 });
     mount({ getResult: cy.stub().rejects(new ApiError(404, null)) });
 
-    cy.contains('h1', 'Your answer was not received', { timeout: 15_000 }).should('be.visible');
+    cy.contains('h1', 'Your answer was not received').should('be.visible');
     cy.contains('may belong to another account').should('be.visible');
     cy.get('@left').should('have.been.calledOnceWith', 'attempt-1');
     expectRemembered(null);

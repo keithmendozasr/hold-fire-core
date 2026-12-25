@@ -3,7 +3,7 @@ import * as z from 'zod';
 const apiBase = '/api';
 
 // Past the proxy's own limit (web/nginx.conf), so this fires only when the connection died without an error, as on a suspended phone.
-const gradingTimeoutMs = 110_000;
+export const gradingTimeoutMs = 110_000;
 const resultTimeoutMs = 15_000;
 
 type Method = 'GET' | 'POST';

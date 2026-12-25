@@ -6,19 +6,17 @@ import { slowGradingMs } from './GradingWait.tsx';
 const pollIntervalMs = 2_000;
 const slowPollIntervalMs = 10_000;
 
-// When the connection drops, the page can ask for the result before the server has stored the submit.
-const submitGraceMs = 10_000;
-
 type ResultPolling = {
   attemptId: string;
   active: boolean;
   since: number;
+  submitGraceMs: number;
   onResult: (result: AttemptResult) => void;
   onFailed: (failure: unknown) => void;
 };
 
 /** Asks for the result until it is no longer pending. The next request waits for the last one, so they never overlap. */
-export function useResultPolling({ attemptId, active, since, onResult, onFailed }: ResultPolling)
+export function useResultPolling({ attemptId, active, since, submitGraceMs, onResult, onFailed }: ResultPolling)
 {
   const api = useApi();
   const handleResult = useEffectEvent(onResult);
@@ -84,5 +82,5 @@ export function useResultPolling({ attemptId, active, since, onResult, onFailed 
       stopped = true;
       clearTimeout(timer);
     };
-  }, [api, attemptId, active, since]);
+  }, [api, attemptId, active, since, submitGraceMs]);
 }

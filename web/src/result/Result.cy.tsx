@@ -9,6 +9,7 @@ describe('Result', () =>
       <Result
         attemptId="attempt-1"
         waitingSince={waitingSince}
+        submitGraceMs={10_000}
         onMissing={cy.stub().as('onMissing')}
         onSignedOut={cy.stub().as('onSignedOut')}
         onExit={cy.stub().as('onExit')} />,
