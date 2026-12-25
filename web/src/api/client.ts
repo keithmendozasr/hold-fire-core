@@ -100,15 +100,19 @@ export function outcomeUnknown(failure: unknown)
 type SendOptions = {
   body?: unknown;
   timeoutMs?: number;
+
+  /** Lets the browser finish sending after the page has closed. */
+  keepalive?: boolean;
 };
 
-async function send(method: Method, path: string, { body, timeoutMs }: SendOptions = {})
+async function send(method: Method, path: string, { body, timeoutMs, keepalive }: SendOptions = {})
 {
   const response = await fetch(`${apiBase}${path}`, {
     method,
     credentials: 'same-origin',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    keepalive,
     signal: timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs),
   });
 
@@ -167,9 +171,9 @@ export function createApiClient()
     rendered: (attemptId: string) => request('POST', `/attempts/${attemptId}/rendered`),
     call: (attemptId: string, decision: Decision) => request('POST', `/attempts/${attemptId}/call`, { body: { decision } }),
     submitNoDecision: (attemptId: string, reason: NoDecisionReason, otherText: string | null) =>
-      request('POST', `/attempts/${attemptId}/no-decision`, { body: { reason, otherText }, timeoutMs: gradingTimeoutMs }),
+      request('POST', `/attempts/${attemptId}/no-decision`, { body: { reason, otherText }, timeoutMs: gradingTimeoutMs, keepalive: true }),
     submitReasoning: (attemptId: string, reasoning: string) =>
-      request('POST', `/attempts/${attemptId}/reasoning`, { body: { reasoning }, timeoutMs: gradingTimeoutMs }),
+      request('POST', `/attempts/${attemptId}/reasoning`, { body: { reasoning }, timeoutMs: gradingTimeoutMs, keepalive: true }),
     getResult: (attemptId: string) =>
       requestParsed(resultSchema, 'GET', `/attempts/${attemptId}/result`, { timeoutMs: resultTimeoutMs }),
     retryGrading: (attemptId: string) =>
