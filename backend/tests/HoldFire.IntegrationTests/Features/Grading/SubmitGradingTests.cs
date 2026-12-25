@@ -205,4 +205,28 @@ public class SubmitGradingTests
         Assert.That(stored.Score, Is.Null);
         Assert.That(await CallsAsync(attemptId), Has.Count.EqualTo(1));
     }
+
+    [Test]
+    public async Task ANoDecisionIsStoredWithFeedbackAndNoScore()
+    {
+        using var trainee = await run.SignInAsync();
+        var stored = await ScenarioRun.StoredAsync(await run.SubmitNoDecisionAsync(trainee, NoDecisionReason.Other, "The screen glared."));
+
+        Assert.That(stored.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(stored.Feedback, Is.EqualTo(FakeGraderClient.Feedback));
+        Assert.That(stored.Questions, Is.Null);
+        Assert.That(stored.Score, Is.Null);
+    }
+
+    [Test]
+    public async Task FearOfErrorIsStoredWithQuestionsAndNoScore()
+    {
+        using var trainee = await run.SignInAsync();
+        var stored = await ScenarioRun.StoredAsync(await run.SubmitNoDecisionAsync(trainee, NoDecisionReason.FearOfError));
+
+        Assert.That(stored.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(stored.Questions, Has.Count.EqualTo(2));
+        Assert.That(stored.Feedback, Is.Null);
+        Assert.That(stored.Score, Is.Null);
+    }
 }
