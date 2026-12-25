@@ -1,5 +1,4 @@
 import { fakeApi } from '../../cypress/support/fakeApi.ts';
-import { serveImages } from '../../cypress/support/serveImages.ts';
 import { ApiError } from '../api/client.ts';
 import Run from './Run.tsx';
 
@@ -56,7 +55,6 @@ describe('Run', () =>
 
   const mountToReasoning = (overrides: Parameters<typeof fakeApi>[0] = {}) =>
   {
-    serveImages();
     mount({ ready: readyWithShortImage(), ...overrides });
     cy.contains('button', 'Ready').click();
     cy.contains('button', 'No Shoot').click();
@@ -126,7 +124,6 @@ describe('Run', () =>
 
   it('submits a no decision the same way', () =>
   {
-    serveImages();
     mount({ ready: readyWithShortImage(), submitNoDecision: cy.stub().as('submit').rejects(new ApiError(504, null)) });
     cy.contains('button', 'Ready').click();
     cy.contains('label', 'I was afraid of making the wrong call.', { timeout: 10_000 }).click();

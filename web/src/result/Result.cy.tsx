@@ -1,13 +1,9 @@
 import { attemptResult, fakeApi } from '../../cypress/support/fakeApi.ts';
-import { serveImages } from '../../cypress/support/serveImages.ts';
 import { ApiError } from '../api/client.ts';
 import Result from './Result.tsx';
 
 describe('Result', () =>
 {
-  // The page replaces an image that fails to load with a message.
-  beforeEach(() => serveImages());
-
   const mount = (overrides: Parameters<typeof fakeApi>[0] = {}) =>
     cy.mountWithApi(
       <Result
@@ -18,6 +14,12 @@ describe('Result', () =>
         onExit={cy.stub().as('onExit')} />,
       fakeApi(overrides));
 
+  const expectReviewImage = () =>
+  {
+    cy.get('@imageSrc').should('have.been.calledWith', '/attempts/attempt-1/result/image');
+    cy.get<HTMLImageElement>('img').should(($image) => expect($image[0].naturalWidth).to.be.greaterThan(0));
+  };
+
   const resolvesTo = (overrides: Parameters<typeof attemptResult>[0]) => cy.stub().as('result').resolves(attemptResult(overrides));
 
   it('shows the score, the feedback and the image for a graded call', () =>
@@ -27,7 +29,7 @@ describe('Result', () =>
     cy.contains('h1', 'Your result').should('be.visible').and('be.focused');
     cy.contains('.score', '4 out of 5').should('be.visible');
     cy.contains('You read his empty hands.').should('be.visible');
-    cy.get('img').should('have.attr', 'src', '/api/attempts/attempt-1/result/image');
+    expectReviewImage();
   });
 
   it('shows a score of 0', () =>
@@ -154,7 +156,7 @@ describe('Result', () =>
 
       cy.contains('h1', 'No call made').should('be.visible');
       cy.contains(expected).should('be.visible');
-      cy.get('img').should('have.attr', 'src', '/api/attempts/attempt-1/result/image');
+      expectReviewImage();
       cy.get('.score').should('not.exist');
     });
   }
