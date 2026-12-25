@@ -1,5 +1,6 @@
 import { fakeApi } from '../../cypress/support/fakeApi.ts';
 import { serveImages } from '../../cypress/support/serveImages.ts';
+import { ApiError } from '../api/client.ts';
 import Run from './Run.tsx';
 
 describe('Run', () =>
@@ -88,5 +89,50 @@ describe('Run', () =>
 
     cy.contains('h1', 'Grading your answer').should('be.visible');
     cy.get('@left').should('not.have.been.called');
+  });
+
+  it('returns to the form with the text kept when the server refuses the reasoning', () =>
+  {
+    mountToReasoning({ submitReasoning: cy.stub().rejects(new ApiError(400, { title: 'The reasoning is too short.' })) });
+    cy.contains('button', 'Submit').click();
+
+    cy.contains('[role="alert"]', 'The reasoning is too short.').should('be.visible');
+    cy.get('textarea').should('be.visible').and('have.value', reasoning);
+    cy.contains('button', 'Submit').should('be.enabled');
+
+    hidePage();
+
+    cy.get('@left').should('have.been.calledOnceWith', 'attempt-1');
+  });
+
+  it('hands the attempt over when the answer to the submit is lost', () =>
+  {
+    mountToReasoning({ submitReasoning: cy.stub().rejects(new TypeError('Failed to fetch')) });
+    cy.contains('button', 'Submit').click();
+
+    cy.get('@onSubmitted').should('have.been.calledOnceWith', 'attempt-1');
+    cy.get('@left').should('not.have.been.called');
+  });
+
+  it('ends the run when the server had already ended the attempt', () =>
+  {
+    mountToReasoning({ submitReasoning: cy.stub().rejects(new ApiError(409, { title: 'The attempt has ended.', code: 'AttemptEnded' })) });
+    cy.contains('button', 'Submit').click();
+
+    cy.contains('h1', 'This attempt has ended').should('be.visible');
+    cy.get('@onSubmitted').should('not.have.been.called');
+    cy.get('@left').should('not.have.been.called');
+  });
+
+  it('submits a no decision the same way', () =>
+  {
+    serveImages();
+    mount({ ready: readyWithShortImage(), submitNoDecision: cy.stub().as('submit').rejects(new ApiError(504, null)) });
+    cy.contains('button', 'Ready').click();
+    cy.contains('label', 'I was afraid of making the wrong call.', { timeout: 10_000 }).click();
+    cy.contains('button', 'Submit').click();
+
+    cy.get('@submit').should('have.been.calledOnceWith', 'attempt-1', 'FearOfError', null);
+    cy.get('@onSubmitted').should('have.been.calledOnceWith', 'attempt-1');
   });
 });
