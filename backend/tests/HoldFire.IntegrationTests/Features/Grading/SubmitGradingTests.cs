@@ -41,4 +41,31 @@ public class SubmitGradingTests
             .OrderBy(call => call.StartedAt)
             .ToListAsync();
     }
+
+    [TestCase(Decision.NoShoot, FakeGraderClient.Score)]
+    [TestCase(Decision.Shoot, 0)]
+    public async Task TheGradeIsStoredAndAWrongCallScoresZero(
+        Decision decision,
+        int score)
+    {
+        using var trainee = await run.SignInAsync();
+        var stored = await ScenarioRun.StoredAsync(await run.SubmitAsync(trainee, decision));
+
+        Assert.That(stored.State, Is.EqualTo(AttemptState.Submitted));
+        Assert.That(stored.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(stored.Score, Is.EqualTo(score));
+        Assert.That(stored.Feedback, Is.EqualTo(FakeGraderClient.Feedback));
+        Assert.That(stored.PointsCovered, Is.EqualTo(new[] { "the hands" }));
+        Assert.That(stored.PointsMissed, Is.EqualTo(new[] { "the exit" }));
+    }
+
+    [Test]
+    public async Task AGradeRecordsItsPromptVersionAndModel()
+    {
+        using var trainee = await run.SignInAsync();
+        var stored = await ScenarioRun.StoredAsync(await run.SubmitAsync(trainee));
+
+        Assert.That(stored.PromptVersionId, Is.EqualTo(TestPrompts.Active.Id));
+        Assert.That(stored.GraderModelId, Is.EqualTo(factory.Grader.ModelId));
+    }
 }
