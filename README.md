@@ -12,7 +12,7 @@ Core of Hold Fire, a web-based app for training shoot/no-shoot decisions.
 
 ## Grading locally
 
-The local stack grades with a stub that gives every answer the same score, so it needs no account. These environment variables change what `docker compose up` and `docker compose run --rm sweep` use:
+The local stack grades with a stub that gives every answer the same score, so it needs no account. These environment variables change what `docker compose up` and `docker compose run --rm --build sweep` (`up --build` does not rebuild the sweep) use:
 
 - `HOLDFIRE_GRADER_PROVIDER=Anthropic` with `HOLDFIRE_GRADER_API_KEY` set to a Claude API key grades with the real model. Each grade is a paid API call, and the submitted reasoning is sent to Anthropic.
 - `HOLDFIRE_STUB_STOP=Refused` makes every stub answer fail, to see a "not graded" attempt.
