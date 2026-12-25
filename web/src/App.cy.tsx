@@ -66,6 +66,19 @@ describe('App', () =>
     cy.contains('.score', '4 out of 5').should('be.visible');
   });
 
+  it('says an answer has not arrived yet, and lets the trainee leave without ending the attempt', () =>
+  {
+    rememberSubmittedAttempt({ attemptId: 'attempt-1', submittedAt: Date.now() - 15_000 });
+    mount({ getResult: cy.stub().rejects(new ApiError(404, null)) });
+
+    cy.contains('[role="status"]', 'We have not received your answer yet').should('be.visible');
+    cy.contains('button', 'Back to the library').click();
+
+    cy.contains('h1', 'Library').should('be.visible');
+    cy.get('@left').should('not.have.been.called');
+    expectRemembered('attempt-1');
+  });
+
   it('does not end a remembered attempt whose answer may still be on its way', () =>
   {
     const getResult = cy.stub();
