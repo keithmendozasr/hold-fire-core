@@ -85,4 +85,35 @@ describe('App', () =>
     cy.contains('.score', '4 out of 5').should('be.visible');
     cy.get('p:contains("It is not legal advice")').should('have.length', 1);
   });
+
+  it('says so when a lost submit never reached the server, and ends the attempt', () =>
+  {
+    const scheduling = {
+      schedulingId: 'scheduling-1',
+      scenarioId: 'scenario-1',
+      releaseDate: '2026-12-20',
+      done: false,
+      canStart: true,
+    };
+
+    mount({
+      getLibrary: cy.stub().resolves({
+        currentCycle: scheduling,
+        replaysOpen: false,
+        scenarios: [{ scenarioId: 'scenario-1', title: 'A scenario', schedulings: [scheduling] }],
+      }),
+      ready: cy.stub().resolves({ imageUrl: '/attempts/attempt-1/image?t=token', displayTimeMs: 50 }),
+      submitReasoning: cy.stub().rejects(new TypeError('Failed to fetch')),
+      getResult: cy.stub().rejects(new ApiError(404, null)),
+    });
+    cy.contains('button', 'Take the next scenario').click();
+    cy.contains('button', 'Ready').click();
+    cy.contains('button', 'No Shoot').click();
+    cy.get('textarea').type('His hands were empty and he stopped when I spoke.');
+    cy.contains('button', 'Submit').click();
+
+    cy.contains('h1', 'Your answer was not received').should('be.visible');
+    cy.get('@left').should('have.been.calledOnceWith', 'attempt-1');
+    expectRemembered(null);
+  });
 });
