@@ -71,4 +71,31 @@ public class GradingSweepTests
             NullLogger.Instance,
             CancellationToken.None);
     }
+
+    [Test]
+    public async Task AnInterruptedAttemptIsGraded()
+    {
+        var attemptId = await InterruptedAsync();
+
+        factory.Clock.Advance(GradingRules.InterruptedAfter);
+
+        var result = await SweepAsync();
+        var stored = await ScenarioRun.StoredAsync(attemptId);
+
+        Assert.That(result, Is.EqualTo(new GradingSweepResult(1, 0, 0, 0)));
+        Assert.That(stored.GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(stored.Score, Is.EqualTo(FakeGraderClient.Score));
+    }
+
+    [Test]
+    public async Task GradingThatMayStillBeRunningIsLeftAlone()
+    {
+        var attemptId = await InterruptedAsync();
+
+        factory.Clock.Advance(GradingRules.InterruptedAfter - TimeSpan.FromSeconds(1));
+        await SweepAsync();
+
+        Assert.That((await ScenarioRun.StoredAsync(attemptId)).GradingStatus, Is.EqualTo(GradingStatus.Pending));
+        Assert.That(factory.Grader.Requests, Is.Empty);
+    }
 }
