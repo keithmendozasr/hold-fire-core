@@ -4,11 +4,11 @@ import Result from './Result.tsx';
 
 describe('Result', () =>
 {
-  const mount = (overrides: Parameters<typeof fakeApi>[0] = {}) =>
+  const mount = (overrides: Parameters<typeof fakeApi>[0] = {}, waitingSince = Date.now()) =>
     cy.mountWithApi(
       <Result
         attemptId="attempt-1"
-        waitingSince={Date.now()}
+        waitingSince={waitingSince}
         onMissing={cy.stub().as('onMissing')}
         onSignedOut={cy.stub().as('onSignedOut')}
         onExit={cy.stub().as('onExit')} />,
@@ -142,15 +142,22 @@ describe('Result', () =>
   });
 
   const noDecision = { decision: null, score: null, feedback: null } as const;
+  const withFeedback = { ...noDecision, feedback: 'Look at his hands first.' };
+  const withQuestions = { ...noDecision, questions: ['What was in his hand?', 'How fast was he moving?'] };
+  const withNoteOnly = { ...noDecision, gradingStatus: 'NotRequired' } as const;
   const reasonResponses: [string, Parameters<typeof attemptResult>[0], string][] = [
-    ['feedback, for scene reading, cue interpretation, hesitation and Other', { ...noDecision, feedback: 'Look at his hands first.' }, 'Look at his hands first.'],
-    ['questions, for fear of error', { ...noDecision, questions: ['What was in his hand?', 'How fast was he moving?'] }, 'What was in his hand?'],
-    ['only the no-call note, for pace and distraction', { ...noDecision, gradingStatus: 'NotRequired' }, 'You did not make a call in time'],
+    ['SceneReading', withFeedback, 'Look at his hands first.'],
+    ['CueInterpretation', withFeedback, 'Look at his hands first.'],
+    ['Hesitation', withFeedback, 'Look at his hands first.'],
+    ['Other', withFeedback, 'Look at his hands first.'],
+    ['FearOfError', withQuestions, 'What was in his hand?'],
+    ['Pace', withNoteOnly, 'You did not make a call in time'],
+    ['Distraction', withNoteOnly, 'You did not make a call in time'],
   ];
 
-  for (const [name, overrides, expected] of reasonResponses)
+  for (const [reason, overrides, expected] of reasonResponses)
   {
-    it(`answers a no decision with ${name}, with the image and no score`, () =>
+    it(`answers a no decision for ${reason}, with the image and no score`, () =>
     {
       mount({ getResult: resolvesTo(overrides) });
 
@@ -230,10 +237,45 @@ describe('Result', () =>
     cy.get('@result').should('have.been.calledOnce');
   });
 
-  it('reports an attempt the server does not know', () =>
+  it('asks again when a submit that was just sent is not stored yet', () =>
   {
-    mount({ getResult: cy.stub().rejects(new ApiError(404, null)) });
+    const getResult = cy.stub();
+
+    getResult.onFirstCall().rejects(new ApiError(404, null));
+    getResult.resolves(attemptResult());
+    mount({ getResult });
+
+    cy.contains('.score', '4 out of 5').should('be.visible');
+    cy.get('@onMissing').should('not.have.been.called');
+  });
+
+  it('reports an attempt still unknown 10 seconds after it was sent', () =>
+  {
+    mount({ getResult: cy.stub().rejects(new ApiError(404, null)) }, Date.now() - 10_000);
     cy.get('@onMissing').should('have.been.calledOnce');
+  });
+
+  it('offers to load a result again after an unexpected error', () =>
+  {
+    const getResult = cy.stub();
+
+    getResult.onFirstCall().rejects(new Error('Unexpected reply'));
+    getResult.resolves(attemptResult());
+    mount({ getResult });
+
+    cy.contains('[role="alert"]', 'could not be loaded').should('be.visible');
+    cy.contains('button', 'Try again').click();
+
+    cy.contains('.score', '4 out of 5').should('be.visible');
+  });
+
+  it('keeps the attempt unsettled when its result could not be loaded', () =>
+  {
+    mount({ getResult: cy.stub().rejects(new Error('Unexpected reply')) });
+
+    cy.contains('button', 'Back to the library').click();
+
+    cy.get('@onExit').should('have.been.calledOnceWith', false);
   });
 
   it('reports a session that ended', () =>
