@@ -1,7 +1,6 @@
 using System.Net;
 using HoldFire.Api.Features.Health;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
+using HoldFire.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -10,17 +9,16 @@ namespace HoldFire.IntegrationTests.Features.Health;
 [TestFixture]
 public class HealthEndpointsTests
 {
-    private WebApplicationFactory<Program> factory = null!;
+    private HoldFireApiFactory factory = null!;
 
     private HttpClient client = null!;
 
     [OneTimeSetUp]
     public void StartApiWithFailingReadinessCheck()
     {
-        factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(host => host.ConfigureTestServices(services => services
-                .AddHealthChecks()
-                .AddCheck("failing-dependency", () => HealthCheckResult.Unhealthy(), [HealthEndpoints.ReadyTag])));
+        factory = new HoldFireApiFactory(configureServices: services => services
+            .AddHealthChecks()
+            .AddCheck("failing-dependency", () => HealthCheckResult.Unhealthy(), [HealthEndpoints.ReadyTag]));
 
         client = factory.CreateClient();
     }
