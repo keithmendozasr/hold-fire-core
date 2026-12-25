@@ -17,6 +17,9 @@ type ResultProps = {
   attemptId: string;
   waitingSince: number;
 
+  /** How long after the submit the server may still not know the attempt, because the answer is on its way. */
+  submitGraceMs: number;
+
   /** The attempt was never submitted, or is not this trainee's. */
   onMissing: () => void;
   onSignedOut: () => void;
@@ -25,7 +28,7 @@ type ResultProps = {
   onExit: (settled: boolean) => void;
 };
 
-export default function Result({ attemptId, waitingSince, onMissing, onSignedOut, onExit }: ResultProps)
+export default function Result({ attemptId, waitingSince, submitGraceMs, onMissing, onSignedOut, onExit }: ResultProps)
 {
   const api = useApi();
   const [result, setResult] = useState<AttemptResult | null>(null);
@@ -56,6 +59,7 @@ export default function Result({ attemptId, waitingSince, onMissing, onSignedOut
     attemptId,
     active: waiting && !retrying && error === null,
     since,
+    submitGraceMs,
     onResult: setResult,
     onFailed: handleFailure,
   });
