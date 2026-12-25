@@ -177,4 +177,23 @@ public class ResultEndpointsTests
 
         refused.ForEach(r => r.Dispose());
     }
+
+    [Test]
+    public async Task AnotherTraineeCannotReadOrRetryTheResult()
+    {
+        using var owner = await run.SignInAsync();
+        using var other = await run.SignInAsync();
+        var attemptId = await NotGradedAsync(owner);
+
+        factory.Grader.Reset();
+
+        using var result = await other.GetAsync($"/attempts/{attemptId}/result");
+        using var image = await other.GetAsync($"/attempts/{attemptId}/result/image");
+        using var retry = await other.PostAsync($"/attempts/{attemptId}/grading");
+
+        Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(image.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(retry.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(factory.Grader.Requests, Is.Empty);
+    }
 }
