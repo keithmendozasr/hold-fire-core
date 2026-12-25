@@ -1,5 +1,6 @@
 using HoldFire.Api.Data;
 using HoldFire.Api.Data.Configurations;
+using HoldFire.Api.Features.Grading;
 using HoldFire.Api.Features.Library;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -308,38 +309,32 @@ public static class AttemptEndpoints
             cancellationToken);
     }
 
-    private static async Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> SubmitReasoningAsync(
+    private static Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> SubmitReasoningAsync(
         Guid id,
         ReasoningRequest request,
         HoldFireDbContext database,
+        GradingService grading,
         TimeProvider timeProvider,
-        IAttemptSubmitted submitted,
-        HttpContext httpContext,
-        CancellationToken cancellationToken)
+        HttpContext httpContext)
     {
         var now = timeProvider.GetUtcNow();
-        var result = await AttemptStepRunner.RunOwnedAsync(
-            database,
-            httpContext.User,
+
+        return SubmitAsync(
             id,
+            database,
+            grading,
+            httpContext,
             attempt => AttemptRules.SubmitReasoning(attempt, request.Reasoning, now),
-            cancellationToken);
-
-        if (result is { Attempt: { State: AttemptState.Submitted } attempt, Refusal: null })
-        {
-            await submitted.OnSubmittedAsync(attempt, cancellationToken);
-        }
-
-        return ToResult(result);
+            now);
     }
 
     private static async Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> SubmitNoDecisionAsync(
         Guid id,
         NoDecisionRequest request,
         HoldFireDbContext database,
+        GradingService grading,
         TimeProvider timeProvider,
-        HttpContext httpContext,
-        CancellationToken cancellationToken)
+        HttpContext httpContext)
     {
         if (request.Reason is not { } reason)
         {
@@ -348,12 +343,50 @@ public static class AttemptEndpoints
 
         var now = timeProvider.GetUtcNow();
 
-        return await RunAsync(
+        return await SubmitAsync(
             id,
             database,
+            grading,
             httpContext,
             attempt => AttemptRules.SubmitNoDecision(attempt, reason, request.OtherText, now),
-            cancellationToken);
+            now);
+    }
+
+    /// <summary>
+    /// Stores the submission together with its grading run, then answers once grading has ended (ADR 0004). It takes no
+    /// cancellation token on purpose: a trainee who closes the page still gets their grade.
+    /// </summary>
+    private static async Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> SubmitAsync(
+        Guid id,
+        HoldFireDbContext database,
+        GradingService grading,
+        HttpContext httpContext,
+        Func<Attempt, AttemptRefusal?> submit,
+        DateTimeOffset now)
+    {
+        var result = await AttemptStepRunner.RunOwnedAsync(
+            database,
+            httpContext.User,
+            id,
+            attempt =>
+            {
+                var refusal = submit(attempt);
+
+                if (refusal is null && attempt.GradingStatus == GradingStatus.Pending)
+                {
+                    GradingService.Begin(database, attempt, GradingTrigger.Submit, now);
+                }
+
+                return refusal;
+            },
+            CancellationToken.None);
+
+        if (result is { Refusal: null, Attempt: { GradingStatus: GradingStatus.Pending, GradingRunId: { } runId } })
+        {
+            await grading.GradeAsync(id, runId, CancellationToken.None);
+        }
+
+        return ToResult(result);
     }
 
     private static Task<Results<Ok<AttemptView>, NotFound, ProblemHttpResult>> ActivityAsync(

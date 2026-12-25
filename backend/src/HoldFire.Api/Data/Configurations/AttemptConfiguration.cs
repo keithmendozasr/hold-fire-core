@@ -12,6 +12,8 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
     /// </summary>
     public const string RunningAttemptIndex = "ux_attempts_running_per_scheduling";
 
+    public const int ModelIdMaxLength = 100;
+
     public void Configure(EntityTypeBuilder<Attempt> attempt)
     {
         attempt
@@ -67,6 +69,26 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
             .HasMaxLength(AttemptTextLimits.OtherTextMaxLength);
 
         attempt
+            .HasOne<PromptVersion>()
+            .WithMany()
+            .HasForeignKey(a => a.PromptVersionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        attempt
+            .Property(a => a.GradingStatus)
+            .HasConversion<string>()
+            .HasMaxLength(32);
+
+        attempt
+            .Property(a => a.GradingTrigger)
+            .HasConversion<string>()
+            .HasMaxLength(32);
+
+        attempt
+            .Property(a => a.GraderModelId)
+            .HasMaxLength(ModelIdMaxLength);
+
+        attempt
             .Property(a => a.Version)
             .IsRowVersion();
 
@@ -75,6 +97,10 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
 
         attempt
             .HasIndex(a => new { a.State, a.LastActivityAt });
+
+        attempt
+            .HasIndex(a => a.GradingStartedAt)
+            .HasFilter("grading_status = 'Pending'");
 
         attempt
             .HasIndex(a => new { a.AccountId, a.SchedulingId }, "AccountSchedulingRunning")

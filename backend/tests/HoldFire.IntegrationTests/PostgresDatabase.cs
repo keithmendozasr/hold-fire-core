@@ -1,4 +1,5 @@
 using HoldFire.Api.Data;
+using HoldFire.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
@@ -26,6 +27,7 @@ public sealed class PostgresDatabase
         await using var context = CreateContext();
 
         await context.Database.MigrateAsync();
+        await TestPrompts.StoreAsync(context);
     }
 
     [OneTimeTearDown]

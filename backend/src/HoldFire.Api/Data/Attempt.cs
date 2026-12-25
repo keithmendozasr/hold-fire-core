@@ -1,4 +1,5 @@
 using HoldFire.Api.Features.Attempts;
+using HoldFire.Api.Features.Grading;
 
 namespace HoldFire.Api.Data;
 
@@ -60,6 +61,44 @@ public class Attempt
     public DateTimeOffset LastActivityAt { get; set; }
 
     public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>Null until the attempt is submitted, and always for an abandoned one.</summary>
+    public GradingStatus? GradingStatus { get; set; }
+
+    /// <summary>The run allowed to save this attempt's result; an earlier run that finishes late is ignored (ADR 0004).</summary>
+    public Guid? GradingRunId { get; set; }
+
+    public GradingTrigger? GradingTrigger { get; set; }
+
+    /// <summary>
+    /// Where the grading time is counted from: the submit, or the trainee's own retry. The scheduled job's try does not
+    /// move it, so the wait after an interruption is counted (PRD 0005 23.1).
+    /// </summary>
+    public DateTimeOffset? GradingRequestedAt { get; set; }
+
+    /// <summary>When the current run started, which is what an interruption is worked out from (PRD 0005 10.4).</summary>
+    public DateTimeOffset? GradingStartedAt { get; set; }
+
+    public DateTimeOffset? GradingFinishedAt { get; set; }
+
+    public int? GradingTimeMs { get; set; }
+
+    /// <summary>Null for a "no decision", which is never scored.</summary>
+    public int? Score { get; set; }
+
+    public string? Feedback { get; set; }
+
+    public List<string>? Questions { get; set; }
+
+    /// <summary>Kept to audit disagreements; never sent to the trainee (PRD 0005 7.4).</summary>
+    public List<string>? PointsCovered { get; set; }
+
+    /// <inheritdoc cref="PointsCovered"/>
+    public List<string>? PointsMissed { get; set; }
+
+    public Guid? PromptVersionId { get; set; }
+
+    public string? GraderModelId { get; set; }
 
     /// <summary>PostgreSQL's xmin, used as the concurrency token so racing requests cannot record two end states.</summary>
     public uint Version { get; set; }

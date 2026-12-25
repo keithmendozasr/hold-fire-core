@@ -20,7 +20,7 @@ WORKDIR /bundle
 COPY --from=bundle /bundle/efbundle .
 ENTRYPOINT ["./efbundle"]
 
-# Attempt sweep job (PRD 0004 6.1); the host runs it on a schedule.
+# Sweep job for idle attempts (PRD 0004 6.1) and interrupted grading (PRD 0005 10.4). The host runs it about every minute (ADR 0004).
 FROM build AS sweep-build
 RUN dotnet publish src/HoldFire.Sweep/HoldFire.Sweep.csproj --configuration Release --no-restore --output /sweep
 
