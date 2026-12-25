@@ -30,6 +30,7 @@ public static class GradingExtensions
 
         builder.Services.AddSingleton(CreateClient);
         builder.Services.AddSingleton<Grader>();
+        builder.Services.AddScoped<GradingService>();
 
         return builder;
     }
