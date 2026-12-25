@@ -139,4 +139,42 @@ public class ResultEndpointsTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
         Assert.That(await RefusalAsync(response), Is.EqualTo("GradingRetryLimitReached"));
     }
+
+    [Test]
+    public async Task TwoRetriesAtTheSameTimeStartOneRun()
+    {
+        using var trainee = await run.SignInAsync();
+        var attemptId = await NotGradedAsync(trainee);
+        var answer = new TaskCompletionSource<GraderReply>();
+
+        factory.Grader.Enqueue(token => answer.Task.WaitAsync(token));
+
+        var retries = Enumerable
+            .Range(0, 4)
+            .Select(_ => trainee.PostAsync($"/attempts/{attemptId}/grading"))
+            .ToList();
+
+        // The one that got through waits for the answer, so the others are the first to come back.
+        var refused = new List<HttpResponseMessage>();
+
+        while (refused.Count < 3)
+        {
+            var done = await Task.WhenAny(retries);
+
+            retries.Remove(done);
+            refused.Add(await done);
+        }
+
+        answer.SetResult(FakeGraderClient.Valid(GraderTask.Grade));
+
+        using var response = await retries.Single();
+        await using var database = PostgresDatabase.CreateContext();
+        var runs = await database.GradingRuns.CountAsync(r => r.AttemptId == attemptId && r.Trigger == GradingTrigger.TraineeRetry);
+
+        Assert.That(refused.Select(r => r.StatusCode), Is.All.EqualTo(HttpStatusCode.Conflict));
+        Assert.That((await ReadAsync(response)).GradingStatus, Is.EqualTo(GradingStatus.Graded));
+        Assert.That(runs, Is.EqualTo(1));
+
+        refused.ForEach(r => r.Dispose());
+    }
 }
