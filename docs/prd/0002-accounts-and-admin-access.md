@@ -7,9 +7,9 @@
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Draft |
-| Related ADRs | none yet (0001 proposes Identity and sign-in, and Database and data model) |
+| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting), [0003](../adr/0003-frontend-framework-tooling-and-serving.md) (frontend framework, tooling and serving); Identity and sign-in, email delivery, and how deletion and the append-only audit log work are still to come |
 
-This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 13, 14, 15, 17 and 19. Detail requirements keep 0001's numbers, so 13.1 is the first detail of 0001 requirement 13 and references to 0001 still resolve. Anything 0001 does not state is marked **(proposal)**. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 2. It replaces the slice's dev-only sign-in, and the admin console shell it adds is where 0005's prompt-version screens (PV.1 to PV.3) go.
+This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 13, 14, 15, 17 and 19. Detail requirements keep 0001's numbers, so 13.1 is the first detail of 0001 requirement 13 and references to 0001 still resolve. Anything 0001 does not state is marked **(proposal)**. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 2; the step 1 slice is built. It replaces the slice's dev-only sign-in, and the admin console shell it adds is where 0005's screens for prompt versions (PV.1 to PV.3) and the banned phrase list (9.2) go.
 
 ## Summary
 
@@ -35,7 +35,7 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 
 ## Users and scenarios
 
-- **Admin (Keith).** Creates a beta account for a new user, finds a user to check their status and attempt count, disables or re-enables an account, carries out a pending deletion request, and reads the audit log. When reviewing a user's actions (for example a "no decision" explanation or a flagged grade), opens the reasoning text through the separate, logged permission.
+- **Admin (Keith).** Creates a beta account for a new user, finds a user to check their status and attempt count, disables or re-enables an account, carries out a pending deletion request, and reads the audit log. When reviewing a user's actions (for example a "no decision" with the Other reason, or a flagged grade), opens the reasoning text through the separate, logged permission.
 - **Super-admin (Keith at first).** Set up as part of the first deployment. Decides which admins can read reasoning text.
 - **Trainee.** Receives an enrollment message, sets up sign-in, signs in and out, recovers access, and can request deletion of their account from their account settings.
 
@@ -44,25 +44,26 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 **Account lifecycle (0001 req 13)**
 
 - 13.1 An admin must be able to create a trainee account. The new user gets a way to set up sign-in (for example an invitation link that sets a password or starts passwordless sign-in) **(proposal: the mechanism is decided in the Identity ADR)**.
-- 13.2 Every page and API of the app except the public site must require a signed-in user ([0001 User flow](0001-product-vision.md#user-flow), step 2).
-- 13.3 The trainee must be able to sign out, and signing out must end the session on the server, not only in the browser.
+- 13.2 Everything in the app must require a signed-in user ([0001 User flow](0001-product-vision.md#user-flow), step 2), except what is needed to sign in, set up sign-in or recover access, and the host's health checks. The server enforces this on every API. The web app's own files are served to anyone (ADR 0003), so they must hold no user data.
+- 13.3 The trainee must be able to sign out, and signing out must end the session on the server, not only in the browser. An attempt still running on that session is abandoned ([0004](0004-scenario-run.md) 6.1); one already submitted is still graded ([0005](0005-grading-and-results.md) 7.3).
 - 13.4 The trainee must be able to recover access through password reset or passwordless sign-in. Reset and sign-in links must be single-use and expire **(proposal: expiry time decided in the Identity ADR)**.
-- 13.5 A disabled account (17.2) must not be able to sign in, and its existing sessions must end when it is disabled.
+- 13.5 A disabled account (17.2) must not be able to sign in, and its existing sessions must end when it is disabled, with the same effect on attempts as signing out (13.3). Re-enabling the account must not bring those sessions back.
 - 13.6 The reset and sign-in screens must not reveal whether an email address has an account.
-- 13.7 The dev-only sign-in used by the run and grading slice ([0004](0004-scenario-run.md)) must be removed when this PRD's sign-in lands, and must never be reachable in an environment beta users can reach.
+- 13.7 The dev-only sign-in used by the run and grading slice ([0004](0004-scenario-run.md)) must be removed when this PRD's sign-in lands, along with every session it created, and must never be reachable in an environment beta users can reach. The local Docker Compose stack and the automated tests, which use it today, move to this PRD's sign-in, with development-only seeded accounts and a local email stub **(proposal: this sentence only)**.
 
 **Deletion (0001 req 14)**
 
 - 14.1 A trainee must be able to request deletion of their account from their account settings. The request is recorded and deletes nothing by itself.
 - 14.2 Pending deletion requests must be listed in the admin console.
-- 14.3 When an admin carries out a deletion, the account, the trainee's stored reasoning text, "no decision" explanations, grade-dispute notes and attempt history must be deleted, except for the anonymous figures in 14.5. Other users' data is untouched.
+- 14.3 When an admin carries out a deletion, the account, the trainee's stored reasoning text, "no decision" Other text, grade-dispute notes and attempt history (including the feedback, questions, and covered and missed points from grading) must be deleted, except for the anonymous figures in 14.5. Other users' data is untouched.
 - 14.4 The trainee must be told that their request was received and that an admin will carry it out within 10 business days.
-- 14.5 A deleted user's attempts stay in report totals ([0007](0007-reporting.md)) as anonymous figures only. What is kept must not identify the user or link back to their account, and must hold no text the trainee wrote.
+- 14.5 A deleted user's attempts stay in report totals ([0007](0007-reporting.md)) as anonymous figures only. What is kept must not identify the user or link back to their account, and must hold no text the trainee wrote and no feedback, questions, or covered or missed points, since those describe what the trainee wrote.
+- 14.6 Until an admin carries out the deletion, the account keeps working as before and the trainee can withdraw the request. Disabling and re-enabling the account does not lose the request **(proposal)**.
 
 **Admin console shell (0001 req 15)**
 
 - 15.1 The admin console must be available only to admin accounts. The server enforces this on every admin API; hiding links in the browser is not the control.
-- 15.2 The console provides navigation that feature PRDs add screens to: users (this PRD), scenarios and test-grade ([0003](0003-scenario-authoring.md)), prompt versions ([0005](0005-grading-and-results.md)), flag review ([0006](0006-history-and-grade-disputes.md)) and reports ([0007](0007-reporting.md)).
+- 15.2 The console provides navigation that feature PRDs add screens to: users (this PRD), scenarios and test-grade ([0003](0003-scenario-authoring.md)), prompt versions and the banned phrase list ([0005](0005-grading-and-results.md)), flag review ([0006](0006-history-and-grade-disputes.md)) and reports ([0007](0007-reporting.md)).
 - 15.3 There must be a super-admin account, set up as part of the first deployment and never through the admin console. Only the super-admin can grant or remove the reasoning-text permission (17.4).
 - 15.4 The super-admin can do everything an admin can, and is the only one who can create, disable or delete an admin account. It does not hold the reasoning-text permission until it grants it to itself, which is logged like any other grant. The super-admin account cannot be disabled or deleted through the app **(proposal)**.
 
@@ -72,7 +73,7 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 - 17.2 An admin must be able to disable and re-enable an account.
 - 17.3 An admin must be able to carry out a deletion request as set out in 14.3.
 - 17.4 Admins must not see a user's reasoning text by default. Reading it needs a separate permission, held per admin account and granted by the super-admin (15.3). Granting or removing that permission is itself an admin action in the audit log.
-- 17.5 The reasoning-text permission covers every place reasoning appears in the admin console, including "no decision" explanations (0001 req 4) and flagged attempts ([0006](0006-history-and-grade-disputes.md)).
+- 17.5 The reasoning-text permission covers every place reasoning appears in the admin console, including "no decision" Other text ([0004](0004-scenario-run.md) 4.2) and flagged attempts ([0006](0006-history-and-grade-disputes.md)). The fixed "no decision" reason is not trainee-written text and does not need the permission.
 
 **Audit log (0001 req 19)**
 
@@ -80,6 +81,7 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 - 19.2 Every read of a user's reasoning text under 17.4 must be recorded the same way.
 - 19.3 The audit log must be readable in the admin console and must not be editable or deletable through any API.
 - 19.4 Audit entries must not copy reasoning text into the log.
+- 19.5 Audit entries identify a trainee by account ID only, never by name or email address, so the log can stay complete after an account is deleted **(proposal)**.
 
 ## Product guardrails
 
@@ -102,11 +104,11 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
-| T1 | Account status rules (13.5, 14.1, 17.2, 17.3) | Unit | The account state machine (active, disabled, deletion requested, deleted) allows only the intended transitions. Pure logic, so it is tested once here and the integration tests below do not repeat each transition. |
+| T1 | Account status rules (13.5, 14.1, 14.6, 17.2, 17.3) | Unit | The account state machine (active, disabled, deletion requested, deleted) allows only the intended transitions. Pure logic, so it is tested once here and the integration tests below do not repeat each transition. |
 | T2 | Admin authorization matrix (15.1, 15.3, 15.4, 17.4, 17.5) | Integration | One table-driven test calls every admin API as anonymous, trainee, disabled user, admin without the reasoning permission, admin with it and super-admin, and checks allow or refuse for each. Feature PRDs add their admin APIs to this table instead of writing their own authorization tests. |
-| T3 | Enrollment and sign-in (13.1, 13.2, 13.4, 13.5) | Integration; Frontend E2E | Integration: an admin-created account can sign in, a disabled account is refused and its sessions end, and reset or sign-in links work once and then fail. Frontend E2E: one run where an admin enrolls a user and that user signs in for the first time, which only a real browser shows end to end. |
-| T4 | Deletion (14.1 to 14.3, 14.5) | Integration | A request alone deletes nothing; an admin deletion removes the account, reasoning, "no decision" explanations, dispute notes and attempts; what is kept for reports has no account ID and no trainee-written text; a second user's data is untouched. |
-| T5 | Audit log (19.1 to 19.4) | Integration | Table-driven over the admin write actions and the reasoning-read endpoints: each writes one entry with who, what, when and target, no entry contains reasoning text, and no API can change or delete an entry. Feature PRDs add their actions to this table. |
+| T3 | Enrollment and sign-in (13.1 to 13.5) | Integration; Frontend E2E | Integration: an admin-created account can sign in, a disabled account is refused, its sessions end and stay ended after it is re-enabled, disabling abandons a running attempt while a submitted one is still graded, and reset or sign-in links work once and then fail. Frontend E2E: one run where an admin enrolls a user and that user signs in for the first time, which only a real browser shows end to end. |
+| T4 | Deletion (14.1 to 14.3, 14.5) | Integration | A request alone deletes nothing; an admin deletion removes the account, reasoning, "no decision" Other text, dispute notes, and attempts with their grading results; what is kept for reports has no account ID, no trainee-written text and no feedback, questions or points; a second user's data is untouched. |
+| T5 | Audit log (19.1 to 19.5) | Integration | Table-driven over the admin write actions and the reasoning-read endpoints: each writes one entry with who, what, when and target, no entry contains reasoning text or a trainee's name or email address, and no API can change or delete an entry. Feature PRDs add their actions to this table. |
 | T6 | Access-rule bypass (13.3, 13.5, 13.6, 13.7, 15.1) | Security | A trainee session with a forged or edited role is refused on admin APIs; a session used after sign-out or after the account is disabled is refused; a replayed reset link is refused; reset responses are the same for known and unknown emails; the slice's dev-only sign-in route is gone and a dev-only session is refused. |
 | T7 | Deletion request screen (14.1, 14.4) | Component | The account settings screen asks for confirmation and then shows that the request was received and an admin will carry it out within 10 business days. |
 
@@ -122,6 +124,7 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 - **Age gate.** Minimum age and whether it is checked at enrollment (from 0001). Owner: Keith, with attorney input.
 - **Retention of reasoning text.** How long attempts are kept short of account deletion (from 0001). Owner: Keith, with attorney input.
 - **Deletion terms.** Attorney confirmation of the 10 business days (14.4) and of keeping anonymous figures after a deletion (14.5). Owner: Keith, with attorney input.
+- **Feedback and the reasoning permission.** Whether the feedback, questions, and covered and missed points stored with a graded attempt also need the reasoning-text permission. They describe what the trainee wrote, but [0006](0006-history-and-grade-disputes.md) GD.3 shows feedback on the flag screen without it. Owner: Keith.
 - **Reason for each read.** Whether an admin must record a reason each time they read reasoning text. Owner: Keith.
 
 ## Out of scope for this release
@@ -134,4 +137,4 @@ Discount codes (0001 requirement 18), deferred with billing. Trainer and agency 
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 2 and replaces the slice's dev-only sign-in (13.7). |
-| 0.3 | 2026-12-27 | Accepted most proposals and settled four open questions: only admins create accounts, deletion within 10 business days, a deleted user's attempts kept as anonymous figures (14.5), and a super-admin who grants the reasoning-text permission (15.3, 15.4). |
+| 0.3 | 2026-12-27 | Accepted most proposals and settled four open questions: only admins create accounts, deletion within 10 business days, a deleted user's attempts kept as anonymous figures (14.5), and a super-admin who grants the reasoning-text permission (15.3, 15.4). Brought in line with 0004, 0005 and ADRs 0001 to 0003 as built: "no decision" Other text instead of explanations, what ending a session does to attempts, stored grading results in deletion, and the banned phrase list in the console. New proposals: 13.7 (local stack and tests), 14.6, 15.4 and 19.5. |
