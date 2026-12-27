@@ -1,4 +1,4 @@
-// PRD 0004 T7, the run's only end-to-end test. It stops at submit until PRD 0005's result screen is built, then goes on to it.
+// PRD 0004 T7, the run's only end-to-end test, on to PRD 0005's result screen with the stub grader.
 describe('Main path', () =>
 {
   beforeEach(() =>
@@ -6,7 +6,7 @@ describe('Main path', () =>
     cy.request('POST', '/api/dev/sign-in', {});
   });
 
-  it('runs a scenario from the disclaimer to submit', () =>
+  it('runs a scenario from the disclaimer to the result', () =>
   {
     cy.visit('/');
     cy.contains('button', 'Take the next scenario').click();
@@ -28,6 +28,11 @@ describe('Main path', () =>
     cy.get('textarea').type('The driver kept both hands on the wheel and made no move toward me.');
     cy.contains('button', 'Submit').click();
 
-    cy.contains('h1', 'Submitted').should('be.visible');
+    cy.contains('h1', 'Your result', { timeout: 30_000 }).should('be.visible');
+    cy.get('.score').invoke('text').should('match', /^[0-5] out of 5$/);
+    cy.get('.feedback').should('not.be.empty');
+    cy.get<HTMLImageElement>('.result img')
+      .should('be.visible')
+      .and(($image) => expect($image[0].naturalWidth).to.be.greaterThan(0));
   });
 });

@@ -8,7 +8,7 @@ const callWindowSeconds = 5;
 type CallScreenProps = {
   attemptId: string;
   onCalled: (decision: Decision) => void;
-  onNoDecision: (reason: NoDecisionReason) => void;
+  onNoDecision: (reason: NoDecisionReason, otherText: string | null) => Promise<void>;
   onFailed: (failure: unknown) => void;
 };
 
@@ -66,22 +66,9 @@ export default function CallScreen({ attemptId, onCalled, onNoDecision, onFailed
     }
   }
 
-  async function submitNoDecision(reason: NoDecisionReason, otherText: string | null)
-  {
-    try
-    {
-      await api.submitNoDecision(attemptId, reason, otherText);
-      onNoDecision(reason);
-    }
-    catch (failure)
-    {
-      onFailed(failure);
-    }
-  }
-
   if (phase === 'reason')
   {
-    return <ReasonPicker onSubmit={submitNoDecision} />;
+    return <ReasonPicker onSubmit={onNoDecision} />;
   }
 
   return (
