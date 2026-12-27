@@ -49,10 +49,10 @@ Issuing a setup link always ends the account's sessions and removes its passkeys
 | Passkey setup link sent by a super-admin | 30 minutes |
 | Sign-in link | 10 minutes |
 | Setup link from the operator script | 10 minutes |
-| Trainee session | Ends after 6 hours without use |
-| Admin and super-admin session, for administration or training | Ends after 1 hour without use |
+| Trainee session | Ends after 6 hours without use, or 12 hours after sign-in |
+| Admin and super-admin session, for administration or training | Ends after 1 hour without use, or 4 hours after sign-in |
 
-Admin links are short because setting up an admin is an onboarding step done together with the super-admin, not something to get to later. There are no reset links, because there is no password to reset. The server enforces session lifetimes from the last-use time stored with the session, not from the cookie's expiry alone.
+Admin links are short because setting up an admin is an onboarding step done together with the super-admin, not something to get to later. There are no reset links, because there is no password to reset. The server enforces session lifetimes from the sign-in and last-use times stored with the session, not from the cookie's expiry alone.
 
 **How links work.**
 
@@ -98,7 +98,8 @@ It sends no email, so it works before email is set up and when email is down. No
 - Hold Fire owns security-critical code: links, sessions, rate limits and account recovery. Changes to it need careful review, and PRD 0002's security tests (T6) cover it.
 - A trainee account is only as safe as the trainee's mailbox, even with a passkey, because the emailed link always works.
 - Admin invitations and setup links are the weak point for admin accounts: for up to 30 minutes, someone who can read that mailbox could register the first passkey. The super-admin and the new admin should do the setup together, so a link used by someone else is noticed at once.
-- A session has no maximum length, so one that stays in use never has to sign in again. Signing out, disabling the account or a role change still ends it at once.
+- Trainees sign in at least once on each day they train. Those without a passkey need an emailed link each time.
+- A session can reach its maximum length in the middle of a scenario run. The trainee then has to sign in again, and that attempt is abandoned.
 - Trainees without a passkey cannot sign in when email is down or slow. A 10-minute link leaves little room for slow delivery, so delivery time matters when choosing the email provider.
 - A link signs in the browser that opens it. Someone who requests it on a computer and opens it on a phone is signed in on the phone.
 - Database write access is enough to take over the service. It already was, but the operator script makes it a supported path, so that access must be limited and logged by the host.
