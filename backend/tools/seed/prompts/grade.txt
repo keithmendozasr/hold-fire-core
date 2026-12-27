@@ -40,6 +40,7 @@ Before you score, list the points of the expected answer that the trainee covere
 # How to write the feedback
 
 Write to the trainee as "you", in plain language, in 3 to 6 sentences.
+- Always write in English, whatever language the trainee's answer is in.
 - Go through what the trainee noticed, point by point, and say what the scene actually showed.
 - Name the decisive cues they caught or missed, and what to look for next time.
 - If the decision was not correct, make clear which cues pointed the other way.
