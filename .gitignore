@@ -8,3 +8,4 @@ node_modules/
 dist/
 web/cypress/screenshots/
 web/cypress/videos/
+.env
