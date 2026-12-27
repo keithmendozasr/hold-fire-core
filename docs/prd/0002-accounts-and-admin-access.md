@@ -6,10 +6,10 @@
 | Date | 2026-12-27 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
-| Status | Draft |
-| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting), [0003](../adr/0003-frontend-framework-tooling-and-serving.md) (frontend framework, tooling and serving); Identity and sign-in, email delivery, and how deletion and the append-only audit log work are still to come |
+| Status | Accepted |
+| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting), [0003](../adr/0003-frontend-framework-tooling-and-serving.md) (frontend framework, tooling and serving), [0005](../adr/0005-identity-and-sign-in.md) (identity and sign-in); Email delivery, and how deletion and the append-only audit log work are still to come |
 
-This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 13, 14, 15, 17 and 19. Detail requirements keep 0001's numbers, so 13.1 is the first detail of 0001 requirement 13 and references to 0001 still resolve. Anything 0001 does not state is marked **(proposal)**. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 2; the step 1 slice is built. It replaces the slice's dev-only sign-in, and the admin console shell it adds is where 0005's screens for prompt versions (PV.1 to PV.3) and the banned phrase list (9.2) go.
+This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 13, 14, 15, 17 and 19. Detail requirements keep 0001's numbers, so 13.1 is the first detail of 0001 requirement 13 and references to 0001 still resolve. Anything 0001 does not state is marked **(proposal)** until the owner accepts it. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 2; the step 1 slice is built. It replaces the slice's dev-only sign-in, and the admin console shell it adds is where 0005's screens for prompt versions (PV.1 to PV.3) and the banned phrase list (9.2) go.
 
 ## Summary
 
@@ -43,13 +43,16 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 
 **Account lifecycle (0001 req 13)**
 
-- 13.1 An admin must be able to create a trainee account. The new user gets an invitation with a link, where they fill in their details and set up sign-in **(proposal: the sign-in mechanism is decided in the Identity ADR)**.
+- 13.1 An admin must be able to create a trainee account. The new user gets an invitation with a link, where they give their name and set up sign-in ([ADR 0005](../adr/0005-identity-and-sign-in.md)). A trainee whose invitation has expired can request a new one.
 - 13.2 Everything in the app must require a signed-in user ([0001 User flow](0001-product-vision.md#user-flow), step 2), except what is needed to sign in, set up sign-in or recover access, and the host's health checks. The server enforces this on every API. The web app's own files are served to anyone (ADR 0003), so they must hold no user data.
 - 13.3 The trainee must be able to sign out, and signing out must end the session on the server, not only in the browser. An attempt still running on that session is abandoned ([0004](0004-scenario-run.md) 6.1); one already submitted is still graded ([0005](0005-grading-and-results.md) 7.3).
-- 13.4 The trainee must be able to recover access through password reset or passwordless sign-in. Reset and sign-in links must be single-use and expire **(proposal: expiry time decided in the Identity ADR)**.
+- 13.4 Sign-in is passwordless. The trainee must be able to sign in, and recover access, with a link sent to their email address. Invitation, sign-in and passkey setup links must be single-use and expire; ADR 0005 sets how long each lasts.
 - 13.5 A disabled account (17.2) must not be able to sign in, and its existing sessions must end when it is disabled, with the same effect on attempts as signing out (13.3). Re-enabling the account must not bring those sessions back.
-- 13.6 The reset and sign-in screens must not reveal whether an email address has an account.
+- 13.6 The sign-in screens must not reveal whether an email address has an account.
 - 13.7 The dev-only sign-in used by the run and grading slice ([0004](0004-scenario-run.md)) must be removed when this PRD's sign-in lands, along with every session it created, and must never be reachable in an environment beta users can reach. The local Docker Compose stack and the automated tests, which use it today, move to this PRD's sign-in, with development-only seeded accounts and a local email stub.
+- 13.8 A trainee must be able to add and remove passkeys in their account settings, up to 10, and sign in with one instead of an emailed link. The emailed link stays available to them.
+- 13.9 Admins and super-admins must sign in with a passkey, and never with an emailed link. Only a super-admin, or someone with access to the database, can issue an admin's passkey setup link. Issuing one removes the account's passkeys and ends its sessions, and the link gives no access by itself.
+- 13.10 A session must end after a period without use, and at a maximum length even when in use. Both are shorter for admin sessions; ADR 0005 sets the times.
 
 **Deletion (0001 req 14)**
 
@@ -64,9 +67,11 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 
 - 15.1 The admin console must be available only to admin accounts. The server enforces this on every admin API; hiding links in the browser is not the control.
 - 15.2 The console provides navigation that feature PRDs add screens to: users (this PRD), scenarios and test-grade ([0003](0003-scenario-authoring.md)), prompt versions and the banned phrase list ([0005](0005-grading-and-results.md)), flag review ([0006](0006-history-and-grade-disputes.md)) and reports ([0007](0007-reporting.md)).
-- 15.3 There must be a super-admin role. The first super-admin account is set up as part of the first deployment. After that, a super-admin can add another super-admin in the admin console, for business continuity.
+- 15.3 There must be a super-admin role. The first super-admin account is set up as part of the first deployment, directly in the database. The same way of doing it recovers a super-admin who has lost their passkeys. After that, a super-admin can add another super-admin in the admin console, for business continuity.
 - 15.4 A super-admin can do everything an admin can and always has the reasoning-text permission (17.4). Only a super-admin can create, disable or delete an admin account, and grant or remove an admin's reasoning-text permission.
 - 15.5 A super-admin can disable, delete or remove the role from another super-admin, but the last active super-admin cannot be disabled, deleted or lose the role.
+- 15.6 After signing in, an admin or super-admin must choose to continue as an admin or as a trainee. A session is one or the other: signed in as a trainee, they have only a trainee's access. Switching takes signing out and signing in again.
+- 15.7 An admin or super-admin account must have an `@holdfire.app` email address.
 
 **User management (0001 req 17)**
 
@@ -87,13 +92,13 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 ## Product guardrails
 
 - **Training aid, not legal advice:** Not applicable here. The landing page disclaimer lives on the public site, and the acknowledgment before the first scenario is in [0004](0004-scenario-run.md).
-- **Third-party names and logos:** Sign-in, reset and enrollment screens and messages carry only Hold Fire branding. If a hosted identity provider is chosen, its name and logo must not appear on them **(proposal)**.
+- **Third-party names and logos:** Sign-in, enrollment and passkey setup screens and messages carry only Hold Fire branding.
 - **User-submitted text:** Nothing in this feature is sent to an LLM. Reasoning text is only read here, under 17.4.
 - **LLM output:** Not applicable.
 
 ## Success metrics
 
-All proposed; 0001 sets no account metrics.
+0001 sets no account metrics; these are this PRD's own.
 
 - Every pending deletion request is carried out within 10 business days (14.4).
 - Zero admin API calls succeed for a non-admin account, as shown by the authorization tests and the audit log.
@@ -101,16 +106,16 @@ All proposed; 0001 sets no account metrics.
 
 ## Test plan
 
-Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), plus **Security**: adversarial tests of Hold Fire's own access rules, such as forged roles, tampered sessions and other users' record IDs. Run with the integration suite in CI. Security tests try to get around a rule; integration tests check the rule as designed, so the two never repeat each other. This plan refines 0001 T10 and T11. If identity is a hosted provider, tests cover our use of it (roles, account status, sessions we issue), never the provider's own sign-in logic.
+Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), plus **Security**: adversarial tests of Hold Fire's own access rules, such as forged roles, tampered sessions and other users' record IDs. Run with the integration suite in CI. Security tests try to get around a rule; integration tests check the rule as designed, so the two never repeat each other. This plan refines 0001 T10 and T11. Tests cover our use of the framework's passkey support (accounts, roles, sessions we issue), never its own checks of a passkey.
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
 | T1 | Account status rules (13.5, 14.1, 14.6, 15.5, 17.2, 17.3) | Unit | The account state machine (active, disabled, deletion requested, deleted) allows only the intended transitions, including withdrawing a deletion request and refusing to remove the last active super-admin. Pure logic, so it is tested once here and the integration tests below do not repeat each transition. |
-| T2 | Admin authorization matrix (15.1, 15.3 to 15.5, 17.4, 17.5) | Integration | One table-driven test calls every admin API as anonymous, trainee, disabled user, admin without the reasoning permission, admin with it and super-admin, and checks allow or refuse for each. Feature PRDs add their admin APIs to this table instead of writing their own authorization tests. |
-| T3 | Enrollment and sign-in (13.1 to 13.5) | Integration; Frontend E2E | Integration: an admin-created account can sign in, a disabled account is refused, its sessions end and stay ended after it is re-enabled, disabling abandons a running attempt while a submitted one is still graded, and reset or sign-in links work once and then fail. Frontend E2E: one run where an admin enrolls a user and that user signs in for the first time, which only a real browser shows end to end. |
+| T2 | Admin authorization matrix (15.1, 15.3 to 15.6, 17.4, 17.5) | Integration | One table-driven test calls every admin API as anonymous, trainee, disabled user, admin signed in as a trainee, admin without the reasoning permission, admin with it and super-admin, and checks allow or refuse for each. Feature PRDs add their admin APIs to this table instead of writing their own authorization tests. |
+| T3 | Enrollment and sign-in (13.1 to 13.5, 13.8 to 13.10, 15.3, 15.6, 15.7) | Integration; Frontend E2E | Integration: an admin-created account can sign in, a disabled account is refused, its sessions end and stay ended after it is re-enabled, disabling abandons a running attempt while a submitted one is still graded, and each kind of link works once, then fails, and fails after it expires. A trainee can sign in with a link or a passkey and an admin only with a passkey; a new setup link removes the old passkeys and ends sessions; sessions end at both limits; an admin session is refused by the training APIs; an admin account is refused with an address outside `@holdfire.app`; and the database script creates and recovers a super-admin. Frontend E2E: one run where an admin enrolls a user and that user signs in for the first time, which only a real browser shows end to end. |
 | T4 | Deletion (14.1 to 14.3, 14.5) | Integration | A request alone deletes nothing; an admin deletion removes the account, reasoning, "no decision" Other text, dispute notes, and attempts with their grading results; what is kept for reports has no account ID, no trainee-written text and no feedback, questions or points; a second user's data is untouched. |
 | T5 | Audit log (19.1 to 19.5) | Integration | Table-driven over the admin write actions and the reasoning-read endpoints: each writes one entry with who, what, when and target, a reasoning read also records its reason and is refused without one, no entry contains reasoning text or a trainee's name or email address, and no API can change or delete an entry. Feature PRDs add their actions to this table. |
-| T6 | Access-rule bypass (13.3, 13.5, 13.6, 13.7, 15.1) | Security | A trainee session with a forged or edited role is refused on admin APIs; a session used after sign-out or after the account is disabled is refused; a replayed reset link is refused; reset responses are the same for known and unknown emails; the slice's dev-only sign-in route is gone and a dev-only session is refused. |
+| T6 | Access-rule bypass (13.3 to 13.7, 13.9, 15.1, 15.6) | Security | A trainee session with a forged or edited role is refused on admin APIs; a session used after sign-out or after the account is disabled is refused; a replayed link is refused; link requests get the same response for known, unknown, disabled and admin emails; an admin's request for a sign-in link never yields one; an admin signed in as a trainee cannot change the account's passkeys; the slice's dev-only sign-in route is gone and a dev-only session is refused. |
 | T7 | Deletion request screen (14.1, 14.4) | Component | The account settings screen asks for confirmation and then shows that the request was received and an admin will carry it out within 10 business days. |
 
 **Exploratory charters**
@@ -121,7 +126,6 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 ## Open questions
 
-- **Password or passwordless.** Which sign-in method iteration 1 uses; 0001 allows either. To be settled in the Identity ADR. Owner: Keith.
 - **Age gate.** Minimum age and whether it is checked at enrollment (from 0001). Owner: Keith, with attorney input.
 - **Retention of reasoning text.** How long attempts are kept short of account deletion (from 0001). Owner: Keith, with attorney input.
 - **Deletion terms.** Attorney confirmation of the 10 business days (14.4) and of keeping anonymous figures after a deletion (14.5). Owner: Keith, with attorney input.
@@ -136,4 +140,4 @@ Discount codes (0001 requirement 18), deferred with billing. Trainer and agency 
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 2 and replaces the slice's dev-only sign-in (13.7). |
-| 0.3 | 2026-12-27 | Accepted most proposals and settled the open questions on self sign-up (admins create accounts in the beta), deletion turnaround (10 business days), reports after deletion (anonymous figures, 14.5) and the reasoning-text permission: super-admins hold and grant it (15.3, 15.4), it also covers grading feedback (17.5), and each read needs a reason (17.4). Brought in line with 0004, 0005 and ADRs 0001 to 0003 as built: "no decision" Other text instead of explanations, what ending a session does to attempts, stored grading results in deletion, and the banned phrase list in the console. Added how the local stack and tests sign in (13.7), the account while a deletion is pending (14.6), account IDs in audit entries (19.5), and protection of the last super-admin (15.5). |
+| 0.3 | 2026-12-27 | Accepted most proposals and settled the open questions on self sign-up (admins create accounts in the beta), deletion turnaround (10 business days), reports after deletion (anonymous figures, 14.5) and the reasoning-text permission: super-admins hold and grant it (15.3, 15.4), it also covers grading feedback (17.5), and each read needs a reason (17.4). Brought in line with 0004, 0005 and ADRs 0001 to 0003 as built: "no decision" Other text instead of explanations, what ending a session does to attempts, stored grading results in deletion, and the banned phrase list in the console. Added how the local stack and tests sign in (13.7), the account while a deletion is pending (14.6), account IDs in audit entries (19.5), and protection of the last super-admin (15.5). Linked ADR 0005 and added its rules: passwordless sign-in (13.4), passkeys (13.8, 13.9), session limits (13.10), admins choosing to work as an admin or a trainee (15.6) and `@holdfire.app` addresses for admins (15.7). Set the status to Accepted. |
