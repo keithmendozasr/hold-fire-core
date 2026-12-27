@@ -1,6 +1,13 @@
 # Local stack: runs with no cloud account (ADR 0002). The credentials are local development values, not secrets.
 name: holdfire
 
+# The grader the API and the sweep use. The stub answers without a network call; see the README for the real model.
+x-grader: &grader
+  Grader__Provider: ${HOLDFIRE_GRADER_PROVIDER:-Stub}
+  Grader__ApiKey: ${HOLDFIRE_GRADER_API_KEY:-}
+  Grader__StubStop: ${HOLDFIRE_STUB_STOP:-Completed}
+  Grader__StubDelay: ${HOLDFIRE_STUB_DELAY:-00:00:00}
+
 services:
   postgres:
     image: postgres:18
@@ -25,7 +32,7 @@ services:
       postgres:
         condition: service_healthy
 
-  # Loads the development-only sample scenarios (backend/tools/seed). Idempotent.
+  # Loads the development-only sample scenarios, grading prompt and banned phrases (backend/tools/seed). Idempotent.
   seed:
     image: postgres:18
     environment:
@@ -45,6 +52,7 @@ services:
       context: ./backend
       target: api
     environment:
+      <<: *grader
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__HoldFire: "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"
       # Development-only Data Protection key ring (expires 2036). Never use it anywhere else; real hosts inject their own ring from the secret store.
@@ -80,9 +88,11 @@ services:
       target: sweep
     profiles: ["sweep"]
     environment:
+      <<: *grader
+      DOTNET_ENVIRONMENT: Development
       ConnectionStrings__HoldFire: "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"
     depends_on:
-      migrate:
+      seed:
         condition: service_completed_successfully
 
 volumes:

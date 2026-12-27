@@ -14,7 +14,8 @@ public static class TestScenarios
         DateOnly releaseDate,
         int displayTimeMs = 2500,
         bool published = true,
-        bool withVersion = true)
+        bool withVersion = true,
+        Decision correctDecision = Decision.NoShoot)
     {
         await using var database = PostgresDatabase.CreateContext();
 
@@ -30,6 +31,12 @@ public static class TestScenarios
                 ContextText = "[Test] A person steps out between two parked vans.",
                 ImageKey = $"test-{Guid.NewGuid()}",
                 DisplayTimeMs = displayTimeMs,
+                ImageDescription = "[Test] He holds a phone at his side.",
+                CorrectDecision = correctDecision,
+                ExpectedAnswer = "[Test] The hands are empty but for a phone.",
+                SampleAnswer0 = "[Test] Sample 0.",
+                SampleAnswer3 = "[Test] Sample 3.",
+                SampleAnswer5 = "[Test] Sample 5.",
                 CreatedAt = DateTimeOffset.UtcNow,
             });
         }

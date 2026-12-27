@@ -1,4 +1,5 @@
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Grading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -18,6 +19,8 @@ internal static class SweepProgram
             .AddJsonConsole();
         builder.Services.AddDbContext<HoldFireDbContext>(options =>
             options.UseHoldFireDatabase(builder.Configuration.GetConnectionString(DataExtensions.ConnectionStringName)));
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.AddHoldFireGrading();
 
         builder.Services.Configure<ConsoleLifetimeOptions>(options => options.SuppressStatusMessages = true);
 
@@ -29,9 +32,11 @@ internal static class SweepProgram
         await using var scope = host.Services.CreateAsyncScope();
 
         var database = scope.ServiceProvider.GetRequiredService<HoldFireDbContext>();
+        var grading = scope.ServiceProvider.GetRequiredService<GradingService>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<SweepResult>>();
         var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
         SweepResult result;
+        GradingSweepResult gradingResult;
 
         try
         {
@@ -40,10 +45,16 @@ internal static class SweepProgram
                 TimeProvider.System.GetUtcNow(),
                 logger,
                 stopping);
+            gradingResult = await GradingSweep.RunAsync(
+                database,
+                grading,
+                TimeProvider.System,
+                logger,
+                stopping);
         }
         catch (OperationCanceledException)
         {
-            logger.LogWarning("Attempt sweep stopped before it finished; the next run picks up the rest.");
+            logger.LogWarning("The sweep stopped before it finished; the next run picks up the rest.");
 
             return 1;
         }
@@ -55,7 +66,13 @@ internal static class SweepProgram
             result.Updated,
             result.Skipped,
             result.Failed);
+        logger.LogInformation(
+            "Grading sweep finished: {Tried} tried again, {GivenUp} given up on, {Skipped} skipped because something else changed them first, {Failed} failed.",
+            gradingResult.Tried,
+            gradingResult.GivenUp,
+            gradingResult.Skipped,
+            gradingResult.Failed);
 
-        return result.Failed == 0 ? 0 : 1;
+        return result.Failed + gradingResult.Failed == 0 ? 0 : 1;
     }
 }

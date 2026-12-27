@@ -49,7 +49,7 @@ public static class AttemptTextRules
     public static string? Normalize(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     // PostgreSQL text cannot hold NUL, and a lone surrogate has no UTF-8 encoding; either would fail at save.
-    private static bool IsStorable(string? text)
+    public static bool IsStorable(string? text)
     {
         for (var i = 0; i < (text?.Length ?? 0); i++)
         {

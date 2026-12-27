@@ -18,6 +18,14 @@ public class HoldFireDbContext(DbContextOptions<HoldFireDbContext> options) : Db
 
     public DbSet<ImageGrant> ImageGrants => Set<ImageGrant>();
 
+    public DbSet<PromptVersion> PromptVersions => Set<PromptVersion>();
+
+    public DbSet<BannedPhrase> BannedPhrases => Set<BannedPhrase>();
+
+    public DbSet<GradingRun> GradingRuns => Set<GradingRun>();
+
+    public DbSet<GraderCall> GraderCalls => Set<GraderCall>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(HoldFireDbContext).Assembly);
 }

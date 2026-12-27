@@ -3,7 +3,6 @@ using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.Media;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Net.Http.Headers;
 
 namespace HoldFire.Api.Features.Attempts;
 
@@ -37,7 +36,7 @@ public static class AttemptImageEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        NoStore(httpContext.Response);
+        AttemptImageResponse.NoStore(httpContext.Response);
 
         var accountId = httpContext.User.GetAccountId();
         var sessionId = httpContext.User.GetSessionId();
@@ -83,24 +82,6 @@ public static class AttemptImageEndpoints
             return TypedResults.NotFound();
         }
 
-        var image = await mediaStore.OpenAsync(imageKey, cancellationToken);
-
-        if (image is null)
-        {
-            loggerFactory
-                .CreateLogger(typeof(AttemptImageEndpoints))
-                .LogError("The image for attempt {AttemptId} is missing from the media store.", id);
-
-            return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError);
-        }
-
-        return TypedResults.Stream(image.Content, image.ContentType);
-    }
-
-    private static void NoStore(HttpResponse response)
-    {
-        response.Headers.CacheControl = "no-store, private";
-        response.Headers.Pragma = "no-cache";
-        response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        return await AttemptImageResponse.SendAsync(id, imageKey, mediaStore, loggerFactory, cancellationToken);
     }
 }
