@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.2 |
-| Date | 2026-11-29 |
+| Version | 0.3 |
+| Date | 2026-12-27 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Draft |
@@ -28,7 +28,7 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 
 ## Non-goals
 
-- Self sign-up. Whether people can create their own accounts is open in 0001.
+- Self sign-up. Only an admin creates accounts; the new user then sets up their own sign-in (13.1).
 - Discount codes (0001 requirement 18). They depend on payments, and billing is deferred.
 - Trainer, agency or cohort roles. 0001 lists these as later work.
 - Third-party sign-in (for example "Sign in with ..." buttons). 0001 does not ask for it, and its branding would conflict with the no-third-party-logos guardrail.
@@ -36,6 +36,7 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 ## Users and scenarios
 
 - **Admin (Keith).** Creates a beta account for a new user, finds a user to check their status and attempt count, disables or re-enables an account, carries out a pending deletion request, and reads the audit log. When reviewing a user's actions (for example a "no decision" explanation or a flagged grade), opens the reasoning text through the separate, logged permission.
+- **Super-admin (Keith at first).** Set up as part of the first deployment. Decides which admins can read reasoning text.
 - **Trainee.** Receives an enrollment message, sets up sign-in, signs in and out, recovers access, and can request deletion of their account from their account settings.
 
 ## Requirements
@@ -44,38 +45,41 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 
 - 13.1 An admin must be able to create a trainee account. The new user gets a way to set up sign-in (for example an invitation link that sets a password or starts passwordless sign-in) **(proposal: the mechanism is decided in the Identity ADR)**.
 - 13.2 Every page and API of the app except the public site must require a signed-in user ([0001 User flow](0001-product-vision.md#user-flow), step 2).
-- 13.3 The trainee must be able to sign out, and signing out must end the session on the server, not only in the browser **(proposal)**.
+- 13.3 The trainee must be able to sign out, and signing out must end the session on the server, not only in the browser.
 - 13.4 The trainee must be able to recover access through password reset or passwordless sign-in. Reset and sign-in links must be single-use and expire **(proposal: expiry time decided in the Identity ADR)**.
-- 13.5 A disabled account (17.2) must not be able to sign in, and its existing sessions must end when it is disabled **(proposal)**.
-- 13.6 The reset and sign-in screens must not reveal whether an email address has an account **(proposal)**.
-- 13.7 The dev-only sign-in used by the run and grading slice ([0004](0004-scenario-run.md)) must be removed when this PRD's sign-in lands, and must never be reachable in an environment beta users can reach **(proposal)**.
+- 13.5 A disabled account (17.2) must not be able to sign in, and its existing sessions must end when it is disabled.
+- 13.6 The reset and sign-in screens must not reveal whether an email address has an account.
+- 13.7 The dev-only sign-in used by the run and grading slice ([0004](0004-scenario-run.md)) must be removed when this PRD's sign-in lands, and must never be reachable in an environment beta users can reach.
 
 **Deletion (0001 req 14)**
 
 - 14.1 A trainee must be able to request deletion of their account from their account settings. The request is recorded and deletes nothing by itself.
 - 14.2 Pending deletion requests must be listed in the admin console.
-- 14.3 When an admin carries out a deletion, the account, the trainee's stored reasoning text, "no decision" explanations, grade-dispute notes and attempt history must be deleted. Other users' data is untouched.
-- 14.4 The trainee must be told that their request was received and that an admin will carry it out **(proposal: with a stated turnaround, see Open questions)**.
+- 14.3 When an admin carries out a deletion, the account, the trainee's stored reasoning text, "no decision" explanations, grade-dispute notes and attempt history must be deleted, except for the anonymous figures in 14.5. Other users' data is untouched.
+- 14.4 The trainee must be told that their request was received and that an admin will carry it out within 10 business days.
+- 14.5 A deleted user's attempts stay in report totals ([0007](0007-reporting.md)) as anonymous figures only. What is kept must not identify the user or link back to their account, and must hold no text the trainee wrote.
 
 **Admin console shell (0001 req 15)**
 
 - 15.1 The admin console must be available only to admin accounts. The server enforces this on every admin API; hiding links in the browser is not the control.
 - 15.2 The console provides navigation that feature PRDs add screens to: users (this PRD), scenarios and test-grade ([0003](0003-scenario-authoring.md)), prompt versions ([0005](0005-grading-and-results.md)), flag review ([0006](0006-history-and-grade-disputes.md)) and reports ([0007](0007-reporting.md)).
+- 15.3 There must be a super-admin account, set up as part of the first deployment and never through the admin console. Only the super-admin can grant or remove the reasoning-text permission (17.4).
+- 15.4 The super-admin can do everything an admin can, and is the only one who can create, disable or delete an admin account. It does not hold the reasoning-text permission until it grants it to itself, which is logged like any other grant. The super-admin account cannot be disabled or deleted through the app **(proposal)**.
 
 **User management (0001 req 17)**
 
 - 17.1 An admin must be able to find a user and see their account status and attempt count.
 - 17.2 An admin must be able to disable and re-enable an account.
 - 17.3 An admin must be able to carry out a deletion request as set out in 14.3.
-- 17.4 Admins must not see a user's reasoning text by default. Reading it needs a separate permission, held per admin account. Granting or removing that permission is itself an admin action in the audit log **(proposal)**.
-- 17.5 The reasoning-text permission covers every place reasoning appears in the admin console, including "no decision" explanations (0001 req 4) and flagged attempts ([0006](0006-history-and-grade-disputes.md)) **(proposal)**.
+- 17.4 Admins must not see a user's reasoning text by default. Reading it needs a separate permission, held per admin account and granted by the super-admin (15.3). Granting or removing that permission is itself an admin action in the audit log.
+- 17.5 The reasoning-text permission covers every place reasoning appears in the admin console, including "no decision" explanations (0001 req 4) and flagged attempts ([0006](0006-history-and-grade-disputes.md)).
 
 **Audit log (0001 req 19)**
 
 - 19.1 Every admin write action must be recorded with who, what, when and the record it touched.
 - 19.2 Every read of a user's reasoning text under 17.4 must be recorded the same way.
-- 19.3 The audit log must be readable in the admin console and must not be editable or deletable through any API **(proposal)**.
-- 19.4 Audit entries must not copy reasoning text into the log **(proposal)**.
+- 19.3 The audit log must be readable in the admin console and must not be editable or deletable through any API.
+- 19.4 Audit entries must not copy reasoning text into the log.
 
 ## Product guardrails
 
@@ -88,23 +92,23 @@ Sign-in, admin-created beta accounts, trainee deletion requests that an admin ca
 
 All proposed; 0001 sets no account metrics.
 
-- Every pending deletion request is carried out within the agreed turnaround (see Open questions).
+- Every pending deletion request is carried out within 10 business days (14.4).
 - Zero admin API calls succeed for a non-admin account, as shown by the authorization tests and the audit log.
 - Every read of reasoning text has a matching audit entry.
 
 ## Test plan
 
-Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), plus **Security**: adversarial tests of Hold Fire's own access rules, such as forged roles, tampered sessions and other users' record IDs **(proposal: run with the integration suite in CI)**. Security tests try to get around a rule; integration tests check the rule as designed, so the two never repeat each other. This plan refines 0001 T10 and T11. If identity is a hosted provider, tests cover our use of it (roles, account status, sessions we issue), never the provider's own sign-in logic.
+Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), plus **Security**: adversarial tests of Hold Fire's own access rules, such as forged roles, tampered sessions and other users' record IDs. Run with the integration suite in CI. Security tests try to get around a rule; integration tests check the rule as designed, so the two never repeat each other. This plan refines 0001 T10 and T11. If identity is a hosted provider, tests cover our use of it (roles, account status, sessions we issue), never the provider's own sign-in logic.
 
 | # | Item (requirements) | Layers | What each layer checks, and why there |
 | --- | --- | --- | --- |
 | T1 | Account status rules (13.5, 14.1, 17.2, 17.3) | Unit | The account state machine (active, disabled, deletion requested, deleted) allows only the intended transitions. Pure logic, so it is tested once here and the integration tests below do not repeat each transition. |
-| T2 | Admin authorization matrix (15.1, 17.4, 17.5) | Integration | One table-driven test calls every admin API as anonymous, trainee, disabled user, admin without the reasoning permission and admin with it, and checks allow or refuse for each. Feature PRDs add their admin APIs to this table instead of writing their own authorization tests. |
+| T2 | Admin authorization matrix (15.1, 15.3, 15.4, 17.4, 17.5) | Integration | One table-driven test calls every admin API as anonymous, trainee, disabled user, admin without the reasoning permission, admin with it and super-admin, and checks allow or refuse for each. Feature PRDs add their admin APIs to this table instead of writing their own authorization tests. |
 | T3 | Enrollment and sign-in (13.1, 13.2, 13.4, 13.5) | Integration; Frontend E2E | Integration: an admin-created account can sign in, a disabled account is refused and its sessions end, and reset or sign-in links work once and then fail. Frontend E2E: one run where an admin enrolls a user and that user signs in for the first time, which only a real browser shows end to end. |
-| T4 | Deletion (14.1 to 14.3) | Integration | A request alone deletes nothing; an admin deletion removes the account, reasoning, "no decision" explanations, dispute notes and attempts; a second user's data is untouched. |
+| T4 | Deletion (14.1 to 14.3, 14.5) | Integration | A request alone deletes nothing; an admin deletion removes the account, reasoning, "no decision" explanations, dispute notes and attempts; what is kept for reports has no account ID and no trainee-written text; a second user's data is untouched. |
 | T5 | Audit log (19.1 to 19.4) | Integration | Table-driven over the admin write actions and the reasoning-read endpoints: each writes one entry with who, what, when and target, no entry contains reasoning text, and no API can change or delete an entry. Feature PRDs add their actions to this table. |
 | T6 | Access-rule bypass (13.3, 13.5, 13.6, 13.7, 15.1) | Security | A trainee session with a forged or edited role is refused on admin APIs; a session used after sign-out or after the account is disabled is refused; a replayed reset link is refused; reset responses are the same for known and unknown emails; the slice's dev-only sign-in route is gone and a dev-only session is refused. |
-| T7 | Deletion request screen (14.1, 14.4) | Component | The account settings screen asks for confirmation and then shows that the request was received and an admin will carry it out. |
+| T7 | Deletion request screen (14.1, 14.4) | Component | The account settings screen asks for confirmation and then shows that the request was received and an admin will carry it out within 10 business days. |
 
 **Exploratory charters**
 
@@ -114,13 +118,11 @@ Layers are those defined in [0001 Test plan](0001-product-vision.md#test-plan), 
 
 ## Open questions
 
-- **Self sign-up.** Whether people can create their own accounts, or only an admin creates them (from 0001). Owner: Keith.
 - **Password or passwordless.** Which sign-in method iteration 1 uses; 0001 allows either. To be settled in the Identity ADR. Owner: Keith.
 - **Age gate.** Minimum age and whether it is checked at enrollment (from 0001). Owner: Keith, with attorney input.
 - **Retention of reasoning text.** How long attempts are kept short of account deletion (from 0001). Owner: Keith, with attorney input.
-- **Deletion turnaround.** How quickly an admin must carry out a deletion request, and what the trainee is told **(proposal)**. Owner: Keith, with attorney input.
-- **Reports after deletion.** Whether a deleted user's attempts are removed from report aggregates or kept as anonymous counts (touches [0007](0007-reporting.md)). Owner: Keith.
-- **Reasoning permission with one admin.** While Keith is the only admin, who grants the reasoning-text permission, and whether it needs a reason recorded with each read **(proposal)**. Owner: Keith.
+- **Deletion terms.** Attorney confirmation of the 10 business days (14.4) and of keeping anonymous figures after a deletion (14.5). Owner: Keith, with attorney input.
+- **Reason for each read.** Whether an admin must record a reason each time they read reasoning text. Owner: Keith.
 
 ## Out of scope for this release
 
@@ -132,3 +134,4 @@ Discount codes (0001 requirement 18), deferred with billing. Trainer and agency 
 | --- | --- | --- |
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 2 and replaces the slice's dev-only sign-in (13.7). |
+| 0.3 | 2026-12-27 | Accepted most proposals and settled four open questions: only admins create accounts, deletion within 10 business days, a deleted user's attempts kept as anonymous figures (14.5), and a super-admin who grants the reasoning-text permission (15.3, 15.4). |
