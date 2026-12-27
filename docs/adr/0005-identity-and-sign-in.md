@@ -32,9 +32,11 @@ The forces on it:
 
 **Admin sign-in.** Admins and super-admins sign in only with a passkey. A passkey setup link lets them register one and does nothing else: it starts no session, and they must then sign in with the new passkey. Each session records how it was started, and every admin API refuses a session that a passkey did not start. An admin with a passkey can add more while signed in, but cannot remove the last one.
 
+**Admins who want to train.** After an admin or super-admin signs in with their passkey, they choose what the session is for: administration or training. The choice is stored with the session and cannot be changed. An administration session is refused by the training APIs, and a training session is refused by every admin API. To switch, they sign out and sign in again. Trainees never see the choice.
+
 **Who can issue a passkey setup link.** Only a super-admin, from the console, or an operator with database access (below). An admin cannot request one from the sign-in screen, because then anyone who got into the admin's mailbox could register their own passkey. An admin who asks for a sign-in link gets an email saying to use their passkey, or to contact a super-admin if they have lost it. The screen shows what it shows everyone else.
 
-Issuing a setup link to an existing account ends its sessions and removes its passkeys, since the reason for asking is that they are lost. The same happens when a trainee account is given an admin role, so a passkey registered with only an emailed link never opens an admin account.
+Issuing a setup link always ends the account's sessions and removes its passkeys. This includes a super-admin sending or resending one to another admin or super-admin. The same happens when a trainee account is given an admin role, so a passkey registered with only an emailed link never opens an admin account.
 
 **Invitations.** An admin enters the new user's email address, and Hold Fire sends the invitation. The link opens a page that asks for the user's name only. A trainee can then add a passkey or skip it, and is signed in. An admin's invitation asks for the name and then works as a passkey setup link. A trainee whose invitation has expired can request a new one from the expired page or by entering their email address on the sign-in screen. An expired admin invitation is sent again by a super-admin.
 
@@ -42,14 +44,15 @@ Issuing a setup link to an existing account ends its sessions and removes its pa
 
 | Item | Lasts |
 | --- | --- |
-| Invitation | 48 hours |
-| Passkey setup link sent by a super-admin | 48 hours |
+| Trainee invitation | 48 hours |
+| Admin or super-admin invitation | 30 minutes |
+| Passkey setup link sent by a super-admin | 30 minutes |
 | Sign-in link | 10 minutes |
 | Setup link from the operator script | 10 minutes |
-| Trainee session | Ends after 7 days without use, or 30 days after sign-in |
-| Admin and super-admin session | Ends after 1 hour without use, or 12 hours after sign-in |
+| Trainee session | Ends after 6 hours without use |
+| Admin and super-admin session, for administration or training | Ends after 1 hour without use |
 
-There are no reset links, because there is no password to reset. The server enforces session lifetimes from the times stored with the session, not from the cookie's expiry alone.
+Admin links are short because setting up an admin is an onboarding step done together with the super-admin, not something to get to later. There are no reset links, because there is no password to reset. The server enforces session lifetimes from the last-use time stored with the session, not from the cookie's expiry alone.
 
 **How links work.**
 
@@ -81,7 +84,7 @@ There are no reset links, because there is no password to reset. The server enfo
 
 It sends no email, so it works before email is set up and when email is down. No account, password or link ships in the repo or in a migration for deployed environments.
 
-**Boundaries.** The rest of the app sees only the account ID, role, permission and session, never how the user signed in, apart from the admin check above. Passkey verification sits behind an interface owned by Hold Fire, and so does sending email. The Email delivery ADR chooses the email provider and the local email stub.
+**Boundaries.** The rest of the app sees only the account ID, role, permission and session (including what it is for), never how the user signed in, apart from the admin check above. Passkey verification sits behind an interface owned by Hold Fire, and so does sending email. The Email delivery ADR chooses the email provider and the local email stub.
 
 **Development and tests.** The dev-only sign-in is removed. The migration ends every existing session, and accounts the slice created have no email address, so nobody can sign in to them. In place of the dev-only sign-in:
 
@@ -94,7 +97,8 @@ It sends no email, so it works before email is set up and when email is down. No
 - There are no passwords to store, leak, reuse or reset, and a stolen copy of the database holds no usable link or passkey secret.
 - Hold Fire owns security-critical code: links, sessions, rate limits and account recovery. Changes to it need careful review, and PRD 0002's security tests (T6) cover it.
 - A trainee account is only as safe as the trainee's mailbox, even with a passkey, because the emailed link always works.
-- Admin invitations and setup links are the weak point for admin accounts: for up to 48 hours, someone who can read that mailbox could register the first passkey. A super-admin should confirm that a new admin has signed in.
+- Admin invitations and setup links are the weak point for admin accounts: for up to 30 minutes, someone who can read that mailbox could register the first passkey. The super-admin and the new admin should do the setup together, so a link used by someone else is noticed at once.
+- A session has no maximum length, so one that stays in use never has to sign in again. Signing out, disabling the account or a role change still ends it at once.
 - Trainees without a passkey cannot sign in when email is down or slow. A 10-minute link leaves little room for slow delivery, so delivery time matters when choosing the email provider.
 - A link signs in the browser that opens it. Someone who requests it on a computer and opens it on a phone is signed in on the phone.
 - Database write access is enough to take over the service. It already was, but the operator script makes it a supported path, so that access must be limited and logged by the host.
