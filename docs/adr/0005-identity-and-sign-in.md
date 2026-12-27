@@ -1,6 +1,6 @@
 # ADR-0005: Identity and sign-in
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Deciders:** Keith Mendoza (product owner and code owner)
 - **Related PRDs:** PRD-0001, PRD-0002, PRD-0004
@@ -30,9 +30,11 @@ The forces on it:
 
 **Trainee sign-in.** The sign-in screen offers a passkey, and an email address field that sends a sign-in link. The link stays on offer to trainees who have a passkey, so they can sign in on a new device and add a passkey there. A signed-in trainee adds and removes passkeys in account settings.
 
-**Admin sign-in.** Admins and super-admins sign in only with a passkey. A passkey setup link lets them register one and does nothing else: it starts no session, and they must then sign in with the new passkey. Each session records how it was started, and every admin API refuses a session that a passkey did not start. An admin with a passkey can add more while signed in, but cannot remove the last one.
+**Admin sign-in.** Admins and super-admins sign in only with a passkey. A passkey setup link lets them register one and does nothing else: it starts no session, and they must then sign in with the new passkey. Each session records how it was started, and every admin API refuses a session that a passkey did not start. An admin with a passkey can add more while signed in as an admin, but cannot remove the last one.
 
-**Admins who want to train.** After an admin or super-admin signs in with their passkey, they choose what the session is for: administration or training. The choice is stored with the session and cannot be changed. An administration session is refused by the training APIs, and a training session is refused by every admin API. To switch, they sign out and sign in again. Trainees never see the choice.
+**Admin addresses.** An admin or super-admin account must have an `@holdfire.app` email address, so Hold Fire controls the mailbox that receives its invitation and setup links. The server refuses to create an admin account, or give an account an admin role, with any other address, and the operator script does the same.
+
+**Admins who want to train.** After an admin or super-admin signs in with their passkey, they choose to continue as an admin or as a trainee. The choice is stored with the session and cannot be changed. A session is one or the other, never both: an admin session is refused by the training APIs, and a trainee session has only a trainee's access, whatever the account's role. To switch, they sign out and sign in again. Trainees never see the choice. An admin account's passkeys can be added or removed only in an admin session, so the longer trainee session cannot be used to gain admin access.
 
 **Who can issue a passkey setup link.** Only a super-admin, from the console, or an operator with database access (below). An admin cannot request one from the sign-in screen, because then anyone who got into the admin's mailbox could register their own passkey. An admin who asks for a sign-in link gets an email saying to use their passkey, or to contact a super-admin if they have lost it. The screen shows what it shows everyone else.
 
@@ -49,8 +51,8 @@ Issuing a setup link always ends the account's sessions and removes its passkeys
 | Passkey setup link sent by a super-admin | 30 minutes |
 | Sign-in link | 10 minutes |
 | Setup link from the operator script | 10 minutes |
-| Trainee session | Ends after 6 hours without use, or 12 hours after sign-in |
-| Admin and super-admin session, for administration or training | Ends after 1 hour without use, or 4 hours after sign-in |
+| Trainee session, including an admin signed in as a trainee | Ends after 6 hours without use, or 12 hours after sign-in |
+| Admin session | Ends after 1 hour without use, or 4 hours after sign-in |
 
 Admin links are short because setting up an admin is an onboarding step done together with the super-admin, not something to get to later. There are no reset links, because there is no password to reset. The server enforces session lifetimes from the sign-in and last-use times stored with the session, not from the cookie's expiry alone.
 
@@ -62,7 +64,7 @@ Admin links are short because setting up an admin is an onboarding step done tog
 - Opening the page does not use up the link. The user presses a button, which posts the token. Mail scanners that open links therefore cannot spend them.
 - Link addresses are built from the configured public address, never from the request's `Host` header.
 
-**Requesting a link reveals nothing.** The request gets the same answer whether the address is unknown, disabled, a trainee's or an admin's. The answer always takes the same fixed time, which is also the time limit for sending the email, so response time does not give it away either. A failed send is logged without the address. No more than 5 links an hour are sent to one account, and requests are also limited by client address. Going over the per-account limit does not change the answer.
+**Requesting a link reveals nothing.** The request gets the same answer whether the address is unknown, disabled, a trainee's or an admin's. The answer always takes the same fixed time, which is also the time limit for sending the email, so response time does not give it away either. The fixed time is a setting, so the local stack and tests can keep it short. A failed send is logged without the address. No more than 5 links an hour are sent to one account, and requests are also limited by client address. Going over the per-account limit does not change the answer.
 
 **Passkeys.** We will use the passkey support in ASP.NET Core Identity (`IPasskeyHandler<TUser>`), which is part of .NET 10. We use only that part of Identity, over a small store that reads and writes Hold Fire's own tables. We do not use Identity's user tables, password features, cookies or UI. Its settings:
 
@@ -96,6 +98,8 @@ It sends no email, so it works before email is set up and when email is down. No
 
 - There are no passwords to store, leak, reuse or reset, and a stolen copy of the database holds no usable link or passkey secret.
 - Hold Fire owns security-critical code: links, sessions, rate limits and account recovery. Changes to it need careful review, and PRD 0002's security tests (T6) cover it.
+- The `holdfire.app` mailboxes must exist before the first admin is invited, and should require multifactor sign-in, because they receive admin links.
+- Someone who trains with a personal address needs a separate account to be an admin.
 - A trainee account is only as safe as the trainee's mailbox, even with a passkey, because the emailed link always works.
 - Admin invitations and setup links are the weak point for admin accounts: for up to 30 minutes, someone who can read that mailbox could register the first passkey. The super-admin and the new admin should do the setup together, so a link used by someone else is noticed at once.
 - Trainees sign in at least once on each day they train. Those without a passkey need an emailed link each time.
@@ -114,6 +118,7 @@ It sends no email, so it works before email is set up and when email is down. No
 ## Alternatives considered
 
 - **A hosted identity provider (such as Auth0, Amazon Cognito or Microsoft Entra External ID).** It would take over the security-critical code. Not chosen: it adds a vendor that holds users' personal data and must be included in every account deletion, needs a stand-in for the local stack, and still leaves sessions, roles, invitations and disabling to us. The cloud providers' own services would also work against portability.
+- **Microsoft Entra ID for admins only.** It would move admin setup and recovery out of the app. Not chosen for now: trainees still need the built-in sign-in, so there would be two systems, the local stack would need a stand-in identity server, and requiring passkeys needs a paid license. It can be added later through OpenID Connect without changing roles or sessions.
 - **A self-hosted identity server (such as Keycloak).** Portable and runs in Docker, but it is another service and database to run, patch and brand, for one app with a small number of users.
 - **Passwords.** Familiar, but they need reset links, strength rules and breach checks, and admins would still need a second factor.
 - **Passkeys only.** The strongest option, but a trainee who loses their device would need an admin's help, which goes against PRD 0002's goal of recovering without help.
