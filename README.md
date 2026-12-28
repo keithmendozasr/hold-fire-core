@@ -4,7 +4,7 @@ Core of Hold Fire, a web-based app for training shoot/no-shoot decisions.
 
 ## Repository layout
 
-- `backend/`: the .NET backend: the API and the sweep job (`src/`), their tests (`tests/`), the solution and SDK settings, the Dockerfile for the backend images, the development seed data (`tools/seed/`), and the script that creates or recovers a super-admin (`tools/operator/`). Run `dotnet` commands from here.
+- `backend/`: the .NET backend: the API and the sweep job (`src/`), their tests (`tests/`), the solution and SDK settings, the Dockerfile for the backend images, the development seed data (`tools/seed/`), and the operator scripts, which create or recover a super-admin and repeat a deletion (`tools/operator/`). Run `dotnet` commands from here.
 - `web/`: the trainee web app (React, built and served by its own nginx container, ADR 0003). Run `npm` commands from here.
 - `site/`: the public landing page, deployed on its own to GitHub Pages.
 - `docs/`: product requirements (`prd/`) and architecture decisions (`adr/`).
@@ -34,7 +34,7 @@ Outside development, the API does not start without these. Names are given as en
 
 The sweep (`docker compose run --rm sweep`) has to run on a schedule. It abandons attempts that were left, retries interrupted grading, and deletes sessions and links that are over.
 
-Each account deletion writes the account's ID to the API's log (event 2001). Keep those logs as long as the database backups, and delete those accounts again after restoring one ([ADR 0007](docs/adr/0007-account-deletion-and-audit-log.md)).
+Each account deletion writes the account's ID to the API's log (event 2001). Keep those logs as long as the database backups, and after restoring one, delete those accounts again with `backend/tools/operator/repeat-deletion.sql` before the app takes traffic ([ADR 0007](docs/adr/0007-account-deletion-and-audit-log.md)).
 
 ## Grading locally
 
