@@ -26,6 +26,9 @@ public class Account
     /// <summary>When someone last asked for a sign-in link for this admin and was sent to their passkey instead (ADR 0005).</summary>
     public DateTimeOffset? PasskeyReminderSentAt { get; set; }
 
+    /// <summary>When the trainee asked for the account to be deleted; null if they have not or withdrew it (PRD 0002 14.6).</summary>
+    public DateTimeOffset? DeletionRequestedAt { get; set; }
+
     /// <summary>When the trainee acknowledged the training-aid disclaimer (PRD 0004 UF1.1); null until they have.</summary>
     public DateTimeOffset? DisclaimerAcknowledgedAt { get; set; }
 }
