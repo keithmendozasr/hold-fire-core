@@ -7,6 +7,7 @@ using HoldFire.Api.Features.Sessions;
 using HoldFire.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HoldFire.IntegrationTests.Features.Sessions;
@@ -110,5 +111,25 @@ public class SessionEndpointsTests
 
         Assert.That(await UseAsync(trainee), Is.EqualTo(HttpStatusCode.Unauthorized));
         Assert.That((await ScenarioRun.StoredAsync(attempt.Id)).State, Is.EqualTo(AttemptState.Abandoned));
+    }
+
+    [Test]
+    public async Task AnAttemptDoesNotStartOnASessionThatIsEnding()
+    {
+        using var trainee = await new ScenarioRun(factory, scheduling).SignInAsync();
+        await using var database = PostgresDatabase.CreateContext();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+
+        await SessionEnder.EndAllAsync(database, trainee.AccountId, factory.Clock.GetUtcNow(), CancellationToken.None);
+
+        var starting = trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+
+        await PostgresDatabase.WaitUntilBlockingAsync(database);
+        await transaction.CommitAsync();
+
+        using var started = await starting.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(started.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(await database.Attempts.AnyAsync(attempt => attempt.AccountId == trainee.AccountId), Is.False);
     }
 }
