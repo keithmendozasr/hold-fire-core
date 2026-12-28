@@ -101,4 +101,25 @@ public class LinkSignInTests
         Assert.That(together, Is.EquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.Gone }));
         Assert.That(await StatusOfUseAsync(purpose, token), Is.EqualTo(HttpStatusCode.Gone));
     }
+
+    [TestCase(LinkPurpose.Invitation, 48 * 60)]
+    [TestCase(LinkPurpose.SignIn, 10)]
+    public async Task ALinkStopsWorkingWhenItExpires(
+        LinkPurpose purpose,
+        int minutes)
+    {
+        var lifetime = TimeSpan.FromMinutes(minutes);
+        var early = await accounts.CreateAsync(setUp: purpose == LinkPurpose.SignIn);
+        var late = await accounts.CreateAsync(setUp: purpose == LinkPurpose.SignIn);
+        var earlyToken = await accounts.IssueLinkAsync(early, purpose);
+        var lateToken = await accounts.IssueLinkAsync(late, purpose);
+
+        factory.Clock.Advance(lifetime - TimeSpan.FromSeconds(1));
+
+        Assert.That(await StatusOfUseAsync(purpose, earlyToken), Is.EqualTo(HttpStatusCode.OK));
+
+        factory.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.That(await StatusOfUseAsync(purpose, lateToken), Is.EqualTo(HttpStatusCode.Gone));
+    }
 }
