@@ -161,6 +161,39 @@ public class AccountAdministrationTests
     }
 
     [Test]
+    public async Task ANewSetupLinkRemovesPasskeysAndEndsSessions()
+    {
+        using var superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+        using var target = await accounts.SignInNewAdminAsync();
+
+        var change = await ChangeAsync(superAdmin.PostAsync($"/admin/accounts/{target.AccountId}/passkey-setup"));
+
+        Assert.That(factory.Email.To(change.Account.Email!).Single().Kind, Is.EqualTo(EmailKind.PasskeySetupLink));
+        Assert.That(await StatusOfAsync(target.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(await PasskeysOfAsync(target.AccountId), Is.Zero);
+    }
+
+    [Test]
+    public async Task ATooFrequentSetupLinkChangesNothing()
+    {
+        using var superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+
+        var account = await accounts.CreateAsync(AccountRole.Admin);
+
+        for (var issued = 1; issued < AccountLinks.MaxPerHour; issued++)
+        {
+            await accounts.IssueLinkAsync(account, LinkPurpose.PasskeySetup);
+        }
+
+        await accounts.SetUpPasskeyAsync(account);
+
+        Assert.That(
+            await StatusOfAsync(superAdmin.PostAsync($"/admin/accounts/{account.Id}/passkey-setup")),
+            Is.EqualTo(HttpStatusCode.TooManyRequests));
+        Assert.That(await PasskeysOfAsync(account.Id), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task TwoSuperAdminsWhoDisableEachOtherAtOnceLeaveOneActive()
     {
         using var one = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
