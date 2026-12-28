@@ -1,7 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HoldFire.Api.Features.DevSignIn;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -34,17 +33,17 @@ public sealed class SessionClient : IDisposable
 
     public Guid AccountId { get; }
 
-    /// <summary>The dev-only sign-in.</summary>
+    /// <summary>Signs a trainee in with an emailed link's token: the given account, or a new one.</summary>
     public static async Task<SessionClient> SignInAsync(
         HoldFireApiFactory factory,
         Guid? accountId = null)
     {
-        using var http = CreateHttpClient(factory);
-        using var response = await http.PostAsJsonAsync("/dev/sign-in", new DevSignInRequest(accountId));
+        var accounts = new TestAccounts(factory);
+        var account = accountId is { } id
+            ? await TestAccounts.StoredAsync(id)
+            : await accounts.CreateAsync();
 
-        response.EnsureSuccessStatusCode();
-
-        return FromSignIn(factory, response, (await response.Content.ReadFromJsonAsync<DevSignInResponse>())!.AccountId);
+        return await accounts.SignInWithLinkAsync(account);
     }
 
     /// <summary>Carries on with the session that a sign-in response started.</summary>
