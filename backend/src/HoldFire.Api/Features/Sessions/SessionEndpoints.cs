@@ -30,6 +30,8 @@ public sealed record SessionView(
     }
 }
 
+public sealed record ChooseModeRequest(SessionMode? Mode);
+
 /// <summary>Open to every live session, whatever it is for.</summary>
 public static class SessionEndpoints
 {
@@ -40,12 +42,41 @@ public static class SessionEndpoints
             .RequireAuthorization();
 
         group.MapGet("", GetAsync);
+        group.MapPost("/mode", ChooseModeAsync);
         group.MapPost("/sign-out", SignOutAsync);
 
         return endpoints;
     }
 
     private static async Task<Ok<SessionView>> GetAsync(
+        HoldFireDbContext database,
+        HttpContext httpContext,
+        CancellationToken cancellationToken) =>
+        TypedResults.Ok(await LoadAsync(database, httpContext, cancellationToken));
+
+    /// <summary>Only a session that has no mode yet takes one, so the choice can never be changed. A trainee's session always has one.</summary>
+    private static async Task<Results<Ok<SessionView>, ProblemHttpResult>> ChooseModeAsync(
+        ChooseModeRequest request,
+        HoldFireDbContext database,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (request.Mode is not { } mode)
+        {
+            return Refused(StatusCodes.Status400BadRequest, "MissingField", "The mode is required.");
+        }
+
+        var sessionId = httpContext.GetCurrentSession().SessionId;
+        var chosen = await database.Sessions
+            .Where(session => session.Id == sessionId && session.Mode == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(session => session.Mode, mode), cancellationToken);
+
+        return chosen == 1
+            ? TypedResults.Ok(await LoadAsync(database, httpContext, cancellationToken))
+            : Refused(StatusCodes.Status409Conflict, "ModeAlreadyChosen", "Sign out and sign in again to switch.");
+    }
+
+    private static async Task<SessionView> LoadAsync(
         HoldFireDbContext database,
         HttpContext httpContext,
         CancellationToken cancellationToken)
@@ -56,7 +87,7 @@ public static class SessionEndpoints
             .Include(s => s.Account)
             .SingleAsync(s => s.Id == sessionId, cancellationToken);
 
-        return TypedResults.Ok(SessionView.From(session));
+        return SessionView.From(session);
     }
 
     private static async Task<NoContent> SignOutAsync(
@@ -74,4 +105,13 @@ public static class SessionEndpoints
 
         return TypedResults.NoContent();
     }
+
+    private static ProblemHttpResult Refused(
+        int status,
+        string code,
+        string title) =>
+        TypedResults.Problem(
+            statusCode: status,
+            title: title,
+            extensions: new Dictionary<string, object?> { ["code"] = code });
 }
