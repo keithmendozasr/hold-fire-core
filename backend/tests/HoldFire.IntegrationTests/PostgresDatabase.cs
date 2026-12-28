@@ -62,11 +62,27 @@ public sealed class PostgresDatabase
         ]);
     }
 
-    public static HoldFireDbContext CreateContext()
+    /// <summary>A database of its own with no tables yet, for a test that applies the migrations itself.</summary>
+    public static async Task<HoldFireDbContext> CreateEmptyAsync()
+    {
+        var name = $"empty_{Guid.NewGuid():N}";
+
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await using var command = new NpgsqlCommand($"CREATE DATABASE {name}", connection);
+
+        await connection.OpenAsync();
+        await command.ExecuteNonQueryAsync();
+
+        return CreateContext(new NpgsqlConnectionStringBuilder(ConnectionString) { Database = name }.ConnectionString);
+    }
+
+    public static HoldFireDbContext CreateContext() => CreateContext(ConnectionString);
+
+    private static HoldFireDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<HoldFireDbContext>();
 
-        options.UseHoldFireDatabase(ConnectionString);
+        options.UseHoldFireDatabase(connectionString);
 
         return new HoldFireDbContext(options.Options);
     }
