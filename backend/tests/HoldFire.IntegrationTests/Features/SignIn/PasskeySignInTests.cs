@@ -133,4 +133,35 @@ public class PasskeySignInTests
         Assert.That(await StatusOfSignInAsync(passkey.SignIn(await BeginAsync())), Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await database.Sessions.AnyAsync(session => session.AccountId == admin.Id), Is.False);
     }
+
+    [Test]
+    public async Task AnAdminSessionEndsAfterAnHourWithoutUse()
+    {
+        using var admin = await accounts.SignInNewAdminAsync();
+
+        factory.Clock.Advance(SessionRules.AdminIdleLimit - TimeSpan.FromSeconds(1));
+
+        Assert.That(await StatusOfAsync(admin.GetAsync("/session")), Is.EqualTo(HttpStatusCode.OK));
+
+        factory.Clock.Advance(SessionRules.AdminIdleLimit);
+
+        Assert.That(await StatusOfAsync(admin.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task AnAdminSessionEndsAfterFourHoursInUse()
+    {
+        using var admin = await accounts.SignInNewAdminAsync();
+
+        for (var used = TimeSpan.FromMinutes(30); used < SessionRules.AdminMaxLength; used += TimeSpan.FromMinutes(30))
+        {
+            factory.Clock.Advance(TimeSpan.FromMinutes(30));
+
+            Assert.That(await StatusOfAsync(admin.GetAsync("/session")), Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(30));
+
+        Assert.That(await StatusOfAsync(admin.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
 }
