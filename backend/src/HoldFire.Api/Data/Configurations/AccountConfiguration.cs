@@ -6,9 +6,6 @@ namespace HoldFire.Api.Data.Configurations;
 
 internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 {
-    /// <summary>Holds when two admins create the same account together, which a read before the insert cannot stop.</summary>
-    public const string EmailIndex = "ux_accounts_email";
-
     public const int NameMaxLength = 100;
 
     public void Configure(EntityTypeBuilder<Account> account)
@@ -19,7 +16,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         account
             .HasIndex(a => a.Email)
-            .HasDatabaseName(EmailIndex)
+            .HasDatabaseName("ux_accounts_email")
             .IsUnique();
 
         account

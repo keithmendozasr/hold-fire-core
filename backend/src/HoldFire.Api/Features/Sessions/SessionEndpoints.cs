@@ -1,5 +1,6 @@
 using HoldFire.Api.Data;
 using HoldFire.Api.Infrastructure.Authentication;
+using HoldFire.Api.Infrastructure.Problems;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -63,7 +64,7 @@ public static class SessionEndpoints
     {
         if (request.Mode is not { } mode)
         {
-            return Refused(StatusCodes.Status400BadRequest, "MissingField", "The mode is required.");
+            return CodedProblem.Create(StatusCodes.Status400BadRequest, "MissingField", "The mode is required.");
         }
 
         var sessionId = httpContext.GetCurrentSession().SessionId;
@@ -73,7 +74,7 @@ public static class SessionEndpoints
 
         return chosen == 1
             ? TypedResults.Ok(await LoadAsync(database, httpContext, cancellationToken))
-            : Refused(StatusCodes.Status409Conflict, "ModeAlreadyChosen", "Sign out and sign in again to switch.");
+            : CodedProblem.Create(StatusCodes.Status409Conflict, "ModeAlreadyChosen", "Sign out and sign in again to switch.");
     }
 
     private static async Task<SessionView> LoadAsync(
@@ -105,13 +106,4 @@ public static class SessionEndpoints
 
         return TypedResults.NoContent();
     }
-
-    private static ProblemHttpResult Refused(
-        int status,
-        string code,
-        string title) =>
-        TypedResults.Problem(
-            statusCode: status,
-            title: title,
-            extensions: new Dictionary<string, object?> { ["code"] = code });
 }
