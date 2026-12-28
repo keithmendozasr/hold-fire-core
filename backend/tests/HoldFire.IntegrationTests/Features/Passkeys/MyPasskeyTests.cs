@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Accounts;
 using HoldFire.Api.Features.Passkeys;
 using HoldFire.Api.Features.Sessions;
 using HoldFire.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace HoldFire.IntegrationTests.Features.Passkeys;
 
@@ -139,5 +141,30 @@ public class MyPasskeyTests
 
         Assert.That(await AddAsync(asTrainee, new SoftwarePasskey()), Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(await RemoveAsync(asTrainee, registered[0].Id), Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task APasskeyIsNotAddedOnceTheSessionHasEnded()
+    {
+        using var admin = await accounts.SignInNewAdminAsync();
+        using var begun = await admin.PostAsync("/me/passkeys/options");
+
+        var answer = new SoftwarePasskey().Register((await begun.Content.ReadFromJsonAsync<PasskeyPrompt>())!);
+
+        await using var database = PostgresDatabase.CreateContext();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+
+        await database.LockAccountAsync(admin.AccountId, CancellationToken.None);
+
+        var adding = admin.PostAsync("/me/passkeys", answer);
+
+        await PostgresDatabase.WaitUntilBlockingAsync(database);
+        await SessionEnder.EndAllAsync(database, admin.AccountId, factory.Clock.GetUtcNow(), CancellationToken.None);
+        await transaction.CommitAsync();
+
+        using var added = await adding.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(added.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(await database.Passkeys.CountAsync(passkey => passkey.AccountId == admin.AccountId), Is.EqualTo(1));
     }
 }
