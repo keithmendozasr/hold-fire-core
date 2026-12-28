@@ -37,6 +37,7 @@ internal static class SweepProgram
         var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
         SweepResult result;
         GradingSweepResult gradingResult;
+        SignInSweepResult signInResult;
 
         try
         {
@@ -51,6 +52,7 @@ internal static class SweepProgram
                 TimeProvider.System,
                 logger,
                 stopping);
+            signInResult = await SignInSweep.RunAsync(database, TimeProvider.System.GetUtcNow(), logger, stopping);
         }
         catch (OperationCanceledException)
         {
@@ -72,7 +74,13 @@ internal static class SweepProgram
             gradingResult.GivenUp,
             gradingResult.Skipped,
             gradingResult.Failed);
+        logger.LogInformation(
+            "Sign-in sweep finished: {Sessions} sessions, {Links} links and {Challenges} passkey challenges deleted, {Failed} expired sessions could not be ended.",
+            signInResult.Sessions,
+            signInResult.Links,
+            signInResult.Challenges,
+            signInResult.Failed);
 
-        return result.Failed + gradingResult.Failed == 0 ? 0 : 1;
+        return result.Failed + gradingResult.Failed + signInResult.Failed == 0 ? 0 : 1;
     }
 }

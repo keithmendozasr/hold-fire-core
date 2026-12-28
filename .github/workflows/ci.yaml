@@ -98,6 +98,9 @@ jobs:
         with:
           working-directory: web
 
+          # Cypress's default, Electron, refuses passkeys.
+          browser: chrome
+
       - name: Run the attempt sweep once
         run: docker compose run --rm sweep
 

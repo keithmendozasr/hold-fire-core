@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using HoldFire.Api.Data;
 using HoldFire.Api.Infrastructure.Tokens;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,8 @@ namespace HoldFire.Api.Features.SignIn;
 public static class AccountLinks
 {
     public const int MaxPerHour = 5;
+
+    private static readonly TimeSpan LimitPeriod = TimeSpan.FromHours(1);
 
     public static TimeSpan LifetimeOf(
         LinkPurpose purpose,
@@ -28,7 +31,7 @@ public static class AccountLinks
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var anHourAgo = now.AddHours(-1);
+        var anHourAgo = now - LimitPeriod;
         var recent = await database.AccountLinks.CountAsync(
             link => link.AccountId == account.Id && link.CreatedAt > anHourAgo,
             cancellationToken);
@@ -100,6 +103,16 @@ public static class AccountLinks
             .ExecuteUpdateAsync(update => update.SetProperty(link => link.UsedAt, now), cancellationToken);
 
         return used == 1;
+    }
+
+    /// <summary>Of no more use, not even to the hourly limit.</summary>
+    public static Expression<Func<AccountLink, bool>> IsSpent(DateTimeOffset now)
+    {
+        var anHourAgo = now - LimitPeriod;
+
+        return link =>
+            link.CreatedAt <= anHourAgo &&
+            (link.UsedAt != null || link.CancelledAt != null || link.ExpiresAt <= now);
     }
 
     private static IQueryable<AccountLink> Usable(
