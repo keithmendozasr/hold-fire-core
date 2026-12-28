@@ -80,4 +80,35 @@ public class MyPasskeyTests
         Assert.That(await RemoveAsync(byPasskey, listed.Id), Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(await ListAsync(byPasskey), Is.Empty);
     }
+
+    [Test]
+    public async Task AnAccountHoldsAtMostTenPasskeys()
+    {
+        using var trainee = await accounts.SignInWithLinkAsync(await accounts.CreateAsync());
+        using var early = await trainee.PostAsync("/me/passkeys/options");
+
+        var prompt = (await early.Content.ReadFromJsonAsync<PasskeyPrompt>())!;
+
+        for (var added = 0; added < PasskeyRules.MaxPerAccount; added++)
+        {
+            Assert.That(await AddAsync(trainee, new SoftwarePasskey()), Is.EqualTo(HttpStatusCode.NoContent));
+        }
+
+        using var late = await trainee.PostAsync("/me/passkeys", new SoftwarePasskey().Register(prompt));
+
+        Assert.That(late.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await AddAsync(trainee, new SoftwarePasskey()), Is.EqualTo(HttpStatusCode.Conflict));
+    }
+
+    [Test]
+    public async Task AnAdminKeepsAtLeastOnePasskey()
+    {
+        using var admin = await accounts.SignInNewAdminAsync();
+
+        var first = (await ListAsync(admin)).Single();
+
+        Assert.That(await RemoveAsync(admin, first.Id), Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await AddAsync(admin, new SoftwarePasskey()), Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(await RemoveAsync(admin, first.Id), Is.EqualTo(HttpStatusCode.NoContent));
+    }
 }
