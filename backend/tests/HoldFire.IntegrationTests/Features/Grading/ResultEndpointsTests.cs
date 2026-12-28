@@ -34,7 +34,7 @@ public class ResultEndpointsTests
     [SetUp]
     public void ResetGrader() => factory.Grader.Reset();
 
-    private async Task<Guid> NotGradedAsync(TraineeClient trainee)
+    private async Task<Guid> NotGradedAsync(SessionClient trainee)
     {
         factory.Grader.EnqueueFailedRun();
 
@@ -42,7 +42,7 @@ public class ResultEndpointsTests
     }
 
     private static async Task<AttemptResult> ResultAsync(
-        TraineeClient trainee,
+        SessionClient trainee,
         Guid attemptId)
     {
         using var response = await trainee.GetAsync($"/attempts/{attemptId}/result");
@@ -54,11 +54,11 @@ public class ResultEndpointsTests
     {
         response.EnsureSuccessStatusCode();
 
-        return (await response.Content.ReadFromJsonAsync<AttemptResult>(TraineeClient.Json))!;
+        return (await response.Content.ReadFromJsonAsync<AttemptResult>(SessionClient.Json))!;
     }
 
     private static async Task<string?> RefusalAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<ProblemDetails>(TraineeClient.Json))!.Extensions["code"]?.ToString();
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>(SessionClient.Json))!.Extensions["code"]?.ToString();
 
     [Test]
     public async Task AGradedResultHasOnlyWhatTheTraineeMaySee()
@@ -83,7 +83,7 @@ public class ResultEndpointsTests
     {
         using var trainee = await run.SignInAsync();
         var attemptId = await run.SubmitAsync(trainee);
-        using var laterSession = await TraineeClient.SignInAsync(factory, trainee.AccountId);
+        using var laterSession = await SessionClient.SignInAsync(factory, trainee.AccountId);
         var result = await ResultAsync(laterSession, attemptId);
         using var image = await laterSession.GetAsync(result.ImageUrl);
 
@@ -214,7 +214,7 @@ public class ResultEndpointsTests
     }
 
     private static async Task<HttpStatusCode[]> StatusesAsync(
-        TraineeClient trainee,
+        SessionClient trainee,
         Guid attemptId)
     {
         using var result = await trainee.GetAsync($"/attempts/{attemptId}/result");

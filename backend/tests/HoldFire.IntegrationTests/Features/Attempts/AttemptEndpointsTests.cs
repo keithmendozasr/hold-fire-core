@@ -38,9 +38,9 @@ public class AttemptEndpointsTests
     [OneTimeTearDown]
     public void StopApi() => factory.Dispose();
 
-    private async Task<TraineeClient> AcknowledgedTraineeAsync()
+    private async Task<SessionClient> AcknowledgedTraineeAsync()
     {
-        var trainee = await TraineeClient.SignInAsync(factory);
+        var trainee = await SessionClient.SignInAsync(factory);
 
         using var response = await trainee.PostAsync("/me/disclaimer");
 
@@ -50,18 +50,18 @@ public class AttemptEndpointsTests
     }
 
     private static async Task<Guid> StartAsync(
-        TraineeClient trainee,
+        SessionClient trainee,
         Guid schedulingId)
     {
         using var response = await trainee.PostAsync($"/schedulings/{schedulingId}/attempts");
 
         response.EnsureSuccessStatusCode();
 
-        return (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!.Id;
+        return (await response.Content.ReadFromJsonAsync<StartedAttempt>(SessionClient.Json))!.Id;
     }
 
     private static async Task PostOkAsync(
-        TraineeClient trainee,
+        SessionClient trainee,
         string path,
         object? body = null)
     {
@@ -70,13 +70,13 @@ public class AttemptEndpointsTests
         response.EnsureSuccessStatusCode();
     }
 
-    private async Task<(TraineeClient Trainee, Guid AttemptId)> ImageHiddenAsync()
+    private async Task<(SessionClient Trainee, Guid AttemptId)> ImageHiddenAsync()
     {
         var trainee = await AcknowledgedTraineeAsync();
         var attemptId = await StartAsync(trainee, scheduling.Id);
 
         using var ready = await trainee.PostAsync($"/attempts/{attemptId}/ready");
-        var imageUrl = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!.ImageUrl;
+        var imageUrl = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(SessionClient.Json))!.ImageUrl;
         using var image = await trainee.GetAsync(imageUrl);
 
         image.EnsureSuccessStatusCode();
@@ -100,12 +100,12 @@ public class AttemptEndpointsTests
     }
 
     private static async Task<ProblemDetails> ProblemAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<ProblemDetails>(TraineeClient.Json))!;
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>(SessionClient.Json))!;
 
     [Test]
     public async Task StartingBeforeTheDisclaimerIsAcknowledgedIsRefused()
     {
-        using var trainee = await TraineeClient.SignInAsync(factory);
+        using var trainee = await SessionClient.SignInAsync(factory);
         using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
         await using var database = PostgresDatabase.CreateContext();
 
@@ -130,7 +130,7 @@ public class AttemptEndpointsTests
     {
         using var trainee = await AcknowledgedTraineeAsync();
         using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
-        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(SessionClient.Json))!;
         var stored = await StoredAsync(started.Id);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -221,7 +221,7 @@ public class AttemptEndpointsTests
         factory.Clock.Advance(TimeSpan.FromSeconds(30));
 
         using var response = await trainee.PostAsync($"/attempts/{attemptId}/ready");
-        var ready = (await response.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!;
+        var ready = (await response.Content.ReadFromJsonAsync<ReadyResponse>(SessionClient.Json))!;
         var stored = await StoredAsync(attemptId);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -413,13 +413,13 @@ public class AttemptEndpointsTests
         }
     }
 
-    private async Task<(TraineeClient Trainee, Guid AttemptId)> ImageServedAsync()
+    private async Task<(SessionClient Trainee, Guid AttemptId)> ImageServedAsync()
     {
         var trainee = await AcknowledgedTraineeAsync();
         var attemptId = await StartAsync(trainee, scheduling.Id);
 
         using var ready = await trainee.PostAsync($"/attempts/{attemptId}/ready");
-        var imageUrl = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!.ImageUrl;
+        var imageUrl = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(SessionClient.Json))!.ImageUrl;
         using var image = await trainee.GetAsync(imageUrl);
 
         image.EnsureSuccessStatusCode();
@@ -492,7 +492,7 @@ public class AttemptEndpointsTests
             factory.Clock.Advance(TimeSpan.FromMinutes(20));
 
             using var response = await trainee.GetAsync($"/attempts/{attemptId}");
-            var view = (await response.Content.ReadFromJsonAsync<AttemptView>(TraineeClient.Json))!;
+            var view = (await response.Content.ReadFromJsonAsync<AttemptView>(SessionClient.Json))!;
             var stored = await StoredAsync(attemptId);
 
             Assert.That(view.State, Is.EqualTo(AttemptState.NoDecisionSubmitted));
@@ -523,7 +523,7 @@ public class AttemptEndpointsTests
         var failure = new FailAttemptUpdates();
 
         using var failing = new HoldFireApiFactory(configureServices: services => services.ConfigureDbContext<HoldFireDbContext>(options => options.AddInterceptors(failure)));
-        using var trainee = await TraineeClient.SignInAsync(failing);
+        using var trainee = await SessionClient.SignInAsync(failing);
 
         await PostOkAsync(trainee, "/me/disclaimer");
 
@@ -561,7 +561,7 @@ public class AttemptEndpointsTests
     public async Task TheOwnerCannotActOnTheAttemptFromAnotherSession()
     {
         using var trainee = await AcknowledgedTraineeAsync();
-        using var otherSession = await TraineeClient.SignInAsync(factory, trainee.AccountId);
+        using var otherSession = await SessionClient.SignInAsync(factory, trainee.AccountId);
         var attemptId = await StartAsync(trainee, scheduling.Id);
 
         using var response = await otherSession.PostAsync($"/attempts/{attemptId}/ready");
