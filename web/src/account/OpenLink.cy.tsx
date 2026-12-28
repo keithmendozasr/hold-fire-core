@@ -21,4 +21,27 @@ describe('OpenLink', () =>
     cy.get('@signInWithLink').should('have.been.calledOnceWith', 'a-token');
     cy.get('@onSignedIn').should('have.been.calledOnce');
   });
+
+  it('sends an admin to sign in once their passkey is ready', () =>
+  {
+    mount('adminInvitation');
+
+    cy.get('#name').type('Sam Admin');
+    cy.contains('button', 'Create a passkey').click();
+
+    cy.get('@setUpPasskey').should('have.been.calledOnceWith', 'a-token', 'Sam Admin');
+    cy.contains('h1', 'Your passkey is ready').should('be.visible');
+    cy.contains('button', 'Go to sign-in').click();
+    cy.get('@onSignIn').should('have.been.calledOnce');
+  });
+
+  it('keeps the link when the passkey prompt is cancelled', () =>
+  {
+    mount('passkeySetup', { setUpPasskey: cy.stub().rejects(new DOMException('Cancelled', 'NotAllowedError')) });
+
+    cy.contains('button', 'Create a passkey').click();
+
+    cy.contains('[role="alert"]', 'No passkey was used').should('be.visible');
+    cy.contains('button', 'Create a passkey').should('be.enabled');
+  });
 });
