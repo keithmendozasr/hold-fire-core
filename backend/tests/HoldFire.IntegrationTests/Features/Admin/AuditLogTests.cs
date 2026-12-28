@@ -118,6 +118,19 @@ public class AuditLogTests
     }
 
     [Test]
+    public async Task DeletingAnAccountLeavesAnEntryThatOutlivesIt()
+    {
+        var account = await accounts.CreateAsync(AccountRole.Admin);
+
+        using var response = await superAdmin.DeleteAsync($"/admin/accounts/{account.Id}");
+
+        var entry = (await EntriesAboutAsync(account.Id)).Single();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((entry.Action, entry.ActorAccountId), Is.EqualTo((AuditAction.AccountDeleted, superAdmin.AccountId)));
+    }
+
+    [Test]
     public async Task TakingThePermissionAwayLeavesItsOwnEntry()
     {
         var account = await accounts.CreateAsync(AccountRole.Admin);
