@@ -16,6 +16,7 @@ public sealed record AdminAccountView(
     bool IsSetUp,
     bool CanReadReasoning,
     DateTimeOffset CreatedAt,
+    DateTimeOffset? DeletionRequestedAt,
     int AttemptCount);
 
 public sealed record SearchAccountsRequest(
@@ -35,7 +36,10 @@ public sealed record AccountChangeView(
     AdminAccountView Account,
     bool? EmailSent);
 
-/// <summary>User management (PRD 0002 17.1, 17.2, 15.4). What may be done to whom is in <see cref="AccountRules"/>.</summary>
+/// <inheritdoc cref="AccountChange"/>
+public sealed record AccountDeletedView(bool? EmailSent);
+
+/// <summary>User management (PRD 0002 14.2, 14.3, 15.4, 17.1, 17.2). What may be done to whom is in <see cref="AccountRules"/>.</summary>
 public static class AdminAccountEndpoints
 {
     public static RouteGroupBuilder MapAccounts(this RouteGroupBuilder admin)
@@ -43,9 +47,11 @@ public static class AdminAccountEndpoints
         var accounts = admin.MapGroup("/accounts");
         var account = accounts.MapGroup("/{id:guid}");
 
+        admin.MapGet("/deletion-requests", ListDeletionRequestsAsync);
         accounts.MapPost("/search", SearchAsync);
         accounts.MapPost("", CreateAsync);
         account.MapGet("", GetAsync);
+        account.MapDelete("", DeleteAsync);
         account.MapPost("/invitation", ResendInvitationAsync);
         account.MapPost("/disable", DisableAsync);
         account.MapPost("/enable", EnableAsync);
@@ -86,6 +92,20 @@ public static class AdminAccountEndpoints
             .ThenBy(account => account.Id);
 
         return TypedResults.Ok(await ToViews(sorted, database).ToPageAsync(request.Page, cancellationToken));
+    }
+
+    /// <summary>The longest wait first, since each has 10 business days (14.4).</summary>
+    private static async Task<Ok<Page<AdminAccountView>>> ListDeletionRequestsAsync(
+        int? page,
+        HoldFireDbContext database,
+        CancellationToken cancellationToken)
+    {
+        var sorted = database.Accounts
+            .Where(account => account.DeletionRequestedAt != null)
+            .OrderBy(account => account.DeletionRequestedAt)
+            .ThenBy(account => account.Id);
+
+        return TypedResults.Ok(await ToViews(sorted, database).ToPageAsync(page, cancellationToken));
     }
 
     private static async Task<Results<Ok<AdminAccountView>, NotFound>> GetAsync(
@@ -181,6 +201,22 @@ public static class AdminAccountEndpoints
                 cancellationToken)
             : MissingField("granted");
 
+    private static async Task<Results<Ok<AccountDeletedView>, NotFound, ProblemHttpResult>> DeleteAsync(
+        Guid id,
+        AccountAdministration administration,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var change = await administration.DeleteAsync(ActorOf(httpContext), id, cancellationToken);
+
+        return change.Refusal switch
+        {
+            null => TypedResults.Ok(new AccountDeletedView(change.EmailSent)),
+            AccountRefusal.NotFound => TypedResults.NotFound(),
+            { } refusal => Refused(refusal),
+        };
+    }
+
     private static async Task<Results<Ok<AccountChangeView>, NotFound, ProblemHttpResult>> AnswerAsync(
         Task<AccountChange> changing,
         HoldFireDbContext database,
@@ -198,7 +234,7 @@ public static class AdminAccountEndpoints
             : TypedResults.NotFound();
     }
 
-    public static ProblemHttpResult Refused(AccountRefusal refusal)
+    private static ProblemHttpResult Refused(AccountRefusal refusal)
     {
         var (status, title) = refusal switch
         {
@@ -214,6 +250,8 @@ public static class AdminAccountEndpoints
             AccountRefusal.NotSetUp => (StatusCodes.Status409Conflict, "The user has not set up the account. Send the invitation again instead."),
             AccountRefusal.NotAnAdmin => (StatusCodes.Status409Conflict, "The account's role does not allow this."),
             AccountRefusal.TooManyLinks => (StatusCodes.Status429TooManyRequests, "The account was sent several links in the last hour. Try again later."),
+            AccountRefusal.DeletionNotRequested => (StatusCodes.Status409Conflict, "The user has not asked for deletion, or has withdrawn it."),
+            AccountRefusal.DeletionPending => (StatusCodes.Status409Conflict, "The user has asked for deletion. Settle that first."),
             _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
         };
 
@@ -243,6 +281,7 @@ public static class AdminAccountEndpoints
             account.SetUpAt != null,
             account.CanReadReasoning || account.Role == AccountRole.SuperAdmin,
             account.CreatedAt,
+            account.DeletionRequestedAt,
             database.Attempts.Count(attempt => attempt.AccountId == account.Id)));
 
     private static string EscapeLike(string text) =>

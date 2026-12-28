@@ -21,12 +21,13 @@ public sealed record AccountChange(
 /// Every change an admin makes to an account. Each is saved with its audit entry, and any email goes out only after
 /// that, so a link never reaches someone before it works.
 /// </summary>
-public sealed class AccountAdministration(
+public sealed partial class AccountAdministration(
     HoldFireDbContext database,
     LinkAddresses addresses,
     AccountEmails emails,
     Mailer mailer,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<AccountAdministration> logger)
 {
     /// <summary>
     /// One change at a time. Without it two super-admins could disable each other at the same moment, each seeing the
@@ -225,6 +226,33 @@ public sealed class AccountAdministration(
             },
             cancellationToken);
 
+    /// <summary>Everything that belongs to the account goes with its row (ADR 0007).</summary>
+    public Task<AccountChange> DeleteAsync(
+        Guid actorSessionId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        ChangeAsync(
+            actorSessionId,
+            accountId,
+            async (account, actor, now) =>
+            {
+                if (AccountRules.CheckDeletion(account, await CountActiveSuperAdminsAsync(cancellationToken)) is { } refusal)
+                {
+                    return refusal;
+                }
+
+                AuditLog.Record(database, actor.Id, AuditAction.AccountDeleted, account.Id, now);
+                await SessionEnder.EndAllAsync(database, account.Id, now, cancellationToken);
+                await AnonymousFigures.KeepAsync(database, account.Id, cancellationToken);
+                await database.SaveChangesAsync(cancellationToken);
+                await database.Accounts
+                    .Where(a => a.Id == account.Id)
+                    .ExecuteDeleteAsync(cancellationToken);
+
+                return new Step(null, emails.AccountDeleted(account.Email!), Deleted: true);
+            },
+            cancellationToken);
+
     private async Task<AccountChange> ChangeAsync(
         Guid actorSessionId,
         Guid accountId,
@@ -257,6 +285,11 @@ public sealed class AccountAdministration(
 
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        if (step.Deleted)
+        {
+            LogDeletion(accountId);
+        }
 
         return await SendAsync(accountId, step.Message);
     }
@@ -317,10 +350,19 @@ public sealed class AccountAdministration(
         EmailMessage? message) =>
         new(accountId, EmailSent: message is null ? null : await mailer.TrySendAsync(message, CancellationToken.None));
 
+    /// <summary>After a backup is restored, the operator finds the deletions to carry out again by this event ID (ADR 0007), so do not change it.</summary>
+    [LoggerMessage(
+        EventId = 2001,
+        EventName = "AccountDeleted",
+        Level = LogLevel.Information,
+        Message = "Account {AccountId} was deleted.")]
+    private partial void LogDeletion(Guid accountId);
+
     /// <summary>How one change went: refused, or made, with the email to send once it is saved.</summary>
     private readonly record struct Step(
         AccountRefusal? Refusal,
-        EmailMessage? Message)
+        EmailMessage? Message,
+        bool Deleted = false)
     {
         public static implicit operator Step(AccountRefusal refusal) => new(refusal, null);
 
