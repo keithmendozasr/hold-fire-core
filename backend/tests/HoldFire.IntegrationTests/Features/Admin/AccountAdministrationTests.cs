@@ -65,4 +65,54 @@ public class AccountAdministrationTests
 
         return await database.Passkeys.CountAsync(passkey => passkey.AccountId == accountId);
     }
+
+    [Test]
+    public async Task ANewTraineeIsInvitedAndSignsIn()
+    {
+        var email = $"new-{Guid.NewGuid():N}@example.com";
+
+        using var admin = await accounts.SignInNewAdminAsync();
+
+        var created = await ChangeAsync(admin.PostAsync("/admin/accounts", new CreateAccountRequest($" {email.ToUpperInvariant()}", AccountRole.Trainee)));
+
+        using var accepted = await anyone.PostAsJsonAsync(
+            "/invitations/accept",
+            new AcceptInvitationRequest(factory.Email.LastTokenTo(email), "New Trainee"));
+
+        Assert.That(created.EmailSent, Is.True);
+        Assert.That((created.Account.Email, created.Account.IsSetUp), Is.EqualTo((email, false)));
+        Assert.That(accepted.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task AnAddressCanHaveOnlyOneAccount()
+    {
+        var existing = await accounts.CreateAsync();
+
+        using var admin = await accounts.SignInNewAdminAsync();
+
+        Assert.That(
+            await StatusOfAsync(admin.PostAsync("/admin/accounts", new CreateAccountRequest(existing.Email, AccountRole.Trainee))),
+            Is.EqualTo(HttpStatusCode.Conflict));
+    }
+
+    [Test]
+    public async Task AnUnsentInvitationIsReportedAndCanBeSentAgain()
+    {
+        using var failing = new HoldFireApiFactory();
+        using var admin = await new TestAccounts(failing).SignInNewAdminAsync();
+
+        var email = $"new-{Guid.NewGuid():N}@example.com";
+
+        failing.Email.Failing = true;
+
+        var created = await ChangeAsync(admin.PostAsync("/admin/accounts", new CreateAccountRequest(email, AccountRole.Trainee)));
+
+        failing.Email.Failing = false;
+
+        var resent = await ChangeAsync(admin.PostAsync($"/admin/accounts/{created.Account.Id}/invitation"));
+
+        Assert.That((created.EmailSent, resent.EmailSent), Is.EqualTo((false, true)));
+        Assert.That(failing.Email.To(email).Last().Kind, Is.EqualTo(EmailKind.Invitation));
+    }
 }
