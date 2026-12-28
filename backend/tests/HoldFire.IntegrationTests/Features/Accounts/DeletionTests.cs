@@ -95,4 +95,50 @@ public class DeletionTests
     }
 
     private Task<HttpStatusCode> DeleteAsync(Account account) => StatusOfAsync(admin.DeleteAsync($"/admin/accounts/{account.Id}"));
+
+    [Test]
+    public async Task ARequestDeletesNothingAndTellsTheTraineeAndTheAdmins()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var trainee = await SignInAsync(account);
+        using var requested = await trainee.PostAsync("/me/deletion-request");
+        using var pending = await admin.GetAsync("/admin/deletion-requests");
+
+        var request = (await requested.Content.ReadFromJsonAsync<DeletionRequestView>())!;
+        var listed = (await pending.Content.ReadFromJsonAsync<Page<AdminAccountView>>(SessionClient.Json))!;
+
+        Assert.That(request.RequestedAt, Is.EqualTo(factory.Clock.GetUtcNow()));
+        Assert.That(factory.Email.To(account.Email!).Single().Kind, Is.EqualTo(EmailKind.DeletionRequested));
+        Assert.That(listed.Items.Single(item => item.Id == account.Id).DeletionRequestedAt, Is.EqualTo(request.RequestedAt));
+        Assert.That(await StatusOfAsync(trainee.GetAsync("/library")), Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task AWithdrawnRequestCannotBeCarriedOut()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var trainee = await SignInAsync(account);
+
+        await StatusOfAsync(trainee.PostAsync("/me/deletion-request"));
+
+        Assert.That(await StatusOfAsync(trainee.DeleteAsync("/me/deletion-request")), Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await DeleteAsync(account), Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That((await TestAccounts.StoredAsync(account.Id)).DeletionRequestedAt, Is.Null);
+    }
+
+    [Test]
+    public async Task ADisabledAndReenabledAccountKeepsItsRequest()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var trainee = await SignInAsync(account);
+
+        await StatusOfAsync(trainee.PostAsync("/me/deletion-request"));
+        await StatusOfAsync(admin.PostAsync($"/admin/accounts/{account.Id}/disable"));
+        await StatusOfAsync(admin.PostAsync($"/admin/accounts/{account.Id}/enable"));
+
+        Assert.That((await TestAccounts.StoredAsync(account.Id)).DeletionRequestedAt, Is.Not.Null);
+    }
 }
