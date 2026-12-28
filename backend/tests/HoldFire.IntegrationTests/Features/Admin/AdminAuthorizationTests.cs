@@ -32,6 +32,8 @@ public class AdminAuthorizationTests
         ("POST", "/admin/accounts/search", Group.Admins),
         ("POST", "/admin/accounts", Group.Admins),
         ("GET", "/admin/accounts/{id:guid}", Group.Admins),
+        ("DELETE", "/admin/accounts/{id:guid}", Group.Admins),
+        ("GET", "/admin/deletion-requests", Group.Admins),
         ("POST", "/admin/accounts/{id:guid}/invitation", Group.Admins),
         ("POST", "/admin/accounts/{id:guid}/disable", Group.Admins),
         ("POST", "/admin/accounts/{id:guid}/enable", Group.Admins),

@@ -32,6 +32,8 @@ public class HoldFireDbContext(DbContextOptions<HoldFireDbContext> options) : Db
 
     public DbSet<GraderCall> GraderCalls => Set<GraderCall>();
 
+    public DbSet<DeletedUserAttempt> DeletedUserAttempts => Set<DeletedUserAttempt>();
+
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>

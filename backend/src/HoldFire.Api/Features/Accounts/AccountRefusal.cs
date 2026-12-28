@@ -32,4 +32,10 @@ public enum AccountRefusal
     NotAnAdmin,
 
     TooManyLinks,
+
+    /// <summary>A trainee's account is deleted only when they have asked for it.</summary>
+    DeletionNotRequested,
+
+    /// <summary>An admin account cannot withdraw a request, so the role waits until it is settled.</summary>
+    DeletionPending,
 }

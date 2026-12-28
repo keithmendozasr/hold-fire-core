@@ -38,6 +38,10 @@ namespace HoldFire.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DeletionRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deletion_requested_at");
+
                     b.Property<DateTimeOffset?>("DisclaimerAcknowledgedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("disclaimer_acknowledged_at");
@@ -409,6 +413,116 @@ namespace HoldFire.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_banned_phrases_phrase_not_blank", "length(btrim(phrase)) > 0");
                         });
+                });
+
+            modelBuilder.Entity("HoldFire.Api.Data.DeletedUserAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("CacheReadTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cache_read_tokens");
+
+                    b.Property<long>("CacheWriteTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cache_write_tokens");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("decision");
+
+                    b.Property<int>("GraderCalls")
+                        .HasColumnType("integer")
+                        .HasColumnName("grader_calls");
+
+                    b.Property<string>("GraderModelId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("grader_model_id");
+
+                    b.Property<string>("GradingStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("grading_status");
+
+                    b.Property<int?>("GradingTimeMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("grading_time_ms");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NoDecisionReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("no_decision_reason");
+
+                    b.Property<bool>("NoDecisionRecordedBySystem")
+                        .HasColumnType("boolean")
+                        .HasColumnName("no_decision_recorded_by_system");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<Guid?>("PromptVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prompt_version_id");
+
+                    b.Property<bool>("ReachedReady")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reached_ready");
+
+                    b.Property<Guid>("ScenarioVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scenario_version_id");
+
+                    b.Property<Guid>("SchedulingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scheduling_id");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<DateTimeOffset>("StartedInHour")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_in_hour");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_deleted_user_attempts");
+
+                    b.HasIndex("PromptVersionId")
+                        .HasDatabaseName("ix_deleted_user_attempts_prompt_version_id");
+
+                    b.HasIndex("ScenarioVersionId")
+                        .HasDatabaseName("ix_deleted_user_attempts_scenario_version_id");
+
+                    b.HasIndex("SchedulingId")
+                        .HasDatabaseName("ix_deleted_user_attempts_scheduling_id");
+
+                    b.ToTable("deleted_user_attempts", (string)null);
                 });
 
             modelBuilder.Entity("HoldFire.Api.Data.GraderCall", b =>
@@ -898,6 +1012,29 @@ namespace HoldFire.Api.Data.Migrations
                     b.Navigation("ScenarioVersion");
 
                     b.Navigation("Scheduling");
+                });
+
+            modelBuilder.Entity("HoldFire.Api.Data.DeletedUserAttempt", b =>
+                {
+                    b.HasOne("HoldFire.Api.Data.PromptVersion", null)
+                        .WithMany()
+                        .HasForeignKey("PromptVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_deleted_user_attempts_prompt_versions_prompt_version_id");
+
+                    b.HasOne("HoldFire.Api.Data.ScenarioVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ScenarioVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deleted_user_attempts_scenario_versions_scenario_version_id");
+
+                    b.HasOne("HoldFire.Api.Data.Scheduling", null)
+                        .WithMany()
+                        .HasForeignKey("SchedulingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deleted_user_attempts_schedulings_scheduling_id");
                 });
 
             modelBuilder.Entity("HoldFire.Api.Data.GraderCall", b =>

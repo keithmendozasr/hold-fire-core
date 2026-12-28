@@ -3,7 +3,7 @@ using HoldFire.Api.Data;
 namespace HoldFire.Api.Features.Accounts;
 
 /// <summary>
-/// Which changes to an account are allowed (PRD 0002 13.5, 15.3 to 15.7, 17.2 to 17.4). Each check returns null when
+/// Which changes to an account are allowed (PRD 0002 13.5, 14.1, 14.6, 15.3 to 15.7, 17.2 to 17.4). Each check returns null when
 /// the change may go ahead. The caller makes the change and holds the locks that keep the facts true meanwhile.
 /// </summary>
 public static class AccountRules
@@ -64,6 +64,11 @@ public static class AccountRules
             return AccountRefusal.AccountDisabled;
         }
 
+        if (NeedsNewPasskey(account.Role, role) && account.DeletionRequestedAt is not null)
+        {
+            return AccountRefusal.DeletionPending;
+        }
+
         return CheckAddress(role, account.Email) ?? CheckLastSuperAdmin(account, activeSuperAdmins);
     }
 
@@ -113,6 +118,20 @@ public static class AccountRules
 
         return account.CanReadReasoning == granted ? AccountRefusal.NothingToChange : null;
     }
+
+    public static bool CanRequestDeletion(Account account) =>
+        account is { Role: AccountRole.Trainee, Status: AccountStatus.Active, DeletionRequestedAt: null };
+
+    public static bool CanWithdrawDeletion(Account account) =>
+        account is { Role: AccountRole.Trainee, Status: AccountStatus.Active, DeletionRequestedAt: not null };
+
+    /// <summary>A disabled account keeps its request, so it can still be deleted.</summary>
+    public static AccountRefusal? CheckDeletion(
+        Account account,
+        int activeSuperAdmins) =>
+        account is { Role: AccountRole.Trainee, DeletionRequestedAt: null }
+            ? AccountRefusal.DeletionNotRequested
+            : CheckLastSuperAdmin(account, activeSuperAdmins);
 
     private static AccountRefusal? CheckRole(
         AccountRole actorRole,

@@ -7,6 +7,8 @@ public static class AccessPolicies
 {
     public const string Trainee = nameof(Trainee);
 
+    public const string TraineeAccount = nameof(TraineeAccount);
+
     public const string Admin = nameof(Admin);
 
     public const string SuperAdmin = nameof(SuperAdmin);
@@ -20,6 +22,7 @@ public static class AccessPolicies
         options.DefaultPolicy = Require(_ => true);
         options.FallbackPolicy = options.DefaultPolicy;
         options.AddPolicy(Trainee, Require(session => session.IsTrainee));
+        options.AddPolicy(TraineeAccount, Require(session => session.IsTraineeAccount));
         options.AddPolicy(Admin, Require(session => session.IsAdmin));
         options.AddPolicy(SuperAdmin, Require(session => session.IsSuperAdmin));
         options.AddPolicy(ReasoningReader, Require(session => session.CanReadReasoning));

@@ -56,6 +56,7 @@ app.MapSignInEndpoints();
 app.MapPasskeySignInEndpoints();
 app.MapPasskeySetupEndpoints();
 app.MapMyPasskeyEndpoints();
+app.MapDeletionRequestEndpoints();
 app.MapAdminEndpoints();
 app.MapDisclaimerEndpoints();
 app.MapAttemptEndpoints();

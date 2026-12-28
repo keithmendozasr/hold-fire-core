@@ -12,7 +12,8 @@ public class AccountRulesTests
         AccountStatus status = AccountStatus.Active,
         string email = "someone@holdfire.app",
         bool setUp = true,
-        bool canReadReasoning = false) =>
+        bool canReadReasoning = false,
+        bool deletionRequested = false) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -21,6 +22,7 @@ public class AccountRulesTests
             Status = status,
             SetUpAt = setUp ? DateTimeOffset.UnixEpoch : null,
             CanReadReasoning = canReadReasoning,
+            DeletionRequestedAt = deletionRequested ? DateTimeOffset.UnixEpoch : null,
         };
 
     [TestCase(AccountRole.Admin, AccountRole.Trainee, null)]
@@ -128,4 +130,44 @@ public class AccountRulesTests
         bool granted,
         AccountRefusal? expected) =>
         Assert.That(AccountRules.CheckReasoningPermission(Make(role, canReadReasoning: has), granted), Is.EqualTo(expected));
+
+    [TestCase(AccountRole.Trainee, AccountStatus.Active, false, true, false)]
+    [TestCase(AccountRole.Trainee, AccountStatus.Active, true, false, true)]
+    [TestCase(AccountRole.Trainee, AccountStatus.Disabled, false, false, false)]
+    [TestCase(AccountRole.Trainee, AccountStatus.Disabled, true, false, false)]
+    [TestCase(AccountRole.Admin, AccountStatus.Active, false, false, false)]
+    public void AnActiveTraineeCanRequestDeletionAndWithdrawIt(
+        AccountRole role,
+        AccountStatus status,
+        bool requested,
+        bool canRequest,
+        bool canWithdraw)
+    {
+        var account = Make(role, status, deletionRequested: requested);
+
+        Assert.That(AccountRules.CanRequestDeletion(account), Is.EqualTo(canRequest));
+        Assert.That(AccountRules.CanWithdrawDeletion(account), Is.EqualTo(canWithdraw));
+    }
+
+    [TestCase(AccountRole.Trainee, AccountStatus.Active, true, 1, null)]
+    [TestCase(AccountRole.Trainee, AccountStatus.Disabled, true, 1, null)]
+    [TestCase(AccountRole.Trainee, AccountStatus.Active, false, 1, AccountRefusal.DeletionNotRequested)]
+    [TestCase(AccountRole.Admin, AccountStatus.Active, false, 1, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountStatus.Active, false, 2, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountStatus.Active, false, 1, AccountRefusal.LastSuperAdmin)]
+    public void ATraineeIsDeletedOnlyOnRequestAndTheLastSuperAdminNever(
+        AccountRole role,
+        AccountStatus status,
+        bool requested,
+        int activeSuperAdmins,
+        AccountRefusal? expected) =>
+        Assert.That(
+            AccountRules.CheckDeletion(Make(role, status, deletionRequested: requested), activeSuperAdmins),
+            Is.EqualTo(expected));
+
+    [Test]
+    public void ATraineeWaitingForDeletionCannotBecomeAnAdmin() =>
+        Assert.That(
+            AccountRules.CheckRoleChange(Make(deletionRequested: true), AccountRole.Admin, 1),
+            Is.EqualTo(AccountRefusal.DeletionPending));
 }
