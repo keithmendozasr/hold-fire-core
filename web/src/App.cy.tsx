@@ -184,6 +184,19 @@ describe('App', () =>
     cy.contains('h1', 'Library').should('be.visible');
   });
 
+  it('goes on with the choice an admin already made in another tab', () =>
+  {
+    const getSession = cy.stub();
+
+    getSession.onFirstCall().resolves(traineeSession({ role: 'Admin', mode: null }));
+    getSession.resolves(traineeSession({ role: 'Admin', mode: 'Trainee' }));
+    mount({ getSession, chooseMode: cy.stub().rejects(new ApiError(409, { code: 'ModeAlreadyChosen' })) });
+
+    cy.contains('button', 'As an admin').click();
+
+    cy.contains('h1', 'Library').should('be.visible');
+  });
+
   it('opens an emailed link even when someone is signed in, and offers a new trainee a passkey', () =>
   {
     mount({}, { kind: 'invitation', token: 'a-token' });
