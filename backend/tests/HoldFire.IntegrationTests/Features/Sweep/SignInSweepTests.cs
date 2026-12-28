@@ -119,4 +119,22 @@ public class SignInSweepTests
 
         Assert.That(left, Is.EquivalentTo(kept.Select(link => link.Id)));
     }
+
+    [Test]
+    public async Task ExpiredPasskeyChallengesAreDeleted()
+    {
+        var waiting = new PasskeyChallenge { Id = Guid.CreateVersion7(), State = "{}", ExpiresAt = Now.AddMinutes(1) };
+
+        database.AddRange(waiting, new PasskeyChallenge { Id = Guid.CreateVersion7(), State = "{}", ExpiresAt = Now });
+        await database.SaveChangesAsync();
+
+        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+
+        var left = await database.PasskeyChallenges
+            .AsNoTracking()
+            .Select(challenge => challenge.Id)
+            .ToListAsync();
+
+        Assert.That(left, Is.EqualTo(new[] { waiting.Id }));
+    }
 }
