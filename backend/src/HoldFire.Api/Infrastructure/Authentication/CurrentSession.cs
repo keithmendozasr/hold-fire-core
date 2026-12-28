@@ -25,6 +25,15 @@ public sealed record CurrentSession(
     public bool IsSuperAdmin => IsAdmin && Role == AccountRole.SuperAdmin;
 
     public bool CanReadReasoning => IsSuperAdmin || (IsAdmin && ReasoningGranted);
+
+    public static CurrentSession From(Session session) =>
+        new(
+            session.Id,
+            session.AccountId,
+            session.Account.Role,
+            session.Account.CanReadReasoning,
+            session.Method,
+            session.Mode);
 }
 
 public static class CurrentSessionExtensions
