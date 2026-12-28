@@ -16,4 +16,10 @@ describe('readLink', () =>
       expect(readLink({ pathname, hash: '#a-token_1' })).to.deep.equal({ kind, token: 'a-token_1' });
     }
   });
+
+  it('sees no link without a token or on another page', () =>
+  {
+    expect(readLink({ pathname: '/sign-in', hash: '' })).to.equal(null);
+    expect(readLink({ pathname: '/', hash: '#a-token' })).to.equal(null);
+  });
 });
