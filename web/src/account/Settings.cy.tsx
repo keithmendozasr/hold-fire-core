@@ -1,4 +1,5 @@
 import { fakeApi, traineeSession } from '../../cypress/support/fakeApi.ts';
+import { ApiError } from '../api/http.ts';
 import Settings from './Settings.tsx';
 
 // PRD 0002 T7, and what the rest of the settings screen shows.
@@ -50,5 +51,29 @@ describe('Settings', () =>
 
     cy.get('@withdrawDeletion').should('have.been.calledOnce');
     cy.contains('button', 'Ask for deletion').should('be.visible');
+  });
+
+  it('removes a passkey and shows what is left', () =>
+  {
+    const passkey = { id: 'passkey-1', createdAt: '2026-12-01T15:00:00Z', lastUsedAt: null };
+    const getPasskeys = cy.stub();
+
+    getPasskeys.onFirstCall().resolves([passkey]);
+    getPasskeys.resolves([]);
+    mount({ getPasskeys });
+
+    cy.contains('li', 'not used yet').contains('button', 'Remove').click();
+
+    cy.get('@removePasskey').should('have.been.calledOnceWith', 'passkey-1');
+    cy.contains('You have no passkeys yet').should('be.visible');
+  });
+
+  it('goes to sign-in when the session has ended', () =>
+  {
+    mount({ addPasskey: cy.stub().rejects(new ApiError(401, null)) });
+
+    cy.contains('button', 'Add a passkey').click();
+
+    cy.get('@onSignedOut').should('have.been.calledOnce');
   });
 });
