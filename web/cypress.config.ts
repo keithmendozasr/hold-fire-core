@@ -11,5 +11,8 @@ export default defineConfig({
   e2e: {
     baseUrl: process.env.HOLDFIRE_WEB ?? 'http://localhost:8081',
     supportFile: false,
+    expose: {
+      mail: process.env.HOLDFIRE_MAIL ?? 'http://localhost:8025',
+    },
   },
 });
