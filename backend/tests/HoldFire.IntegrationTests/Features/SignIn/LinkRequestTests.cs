@@ -113,4 +113,20 @@ public class LinkRequestTests
         Assert.That(answers.Select(answer => answer.Time), Is.All.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(990)));
         Assert.That(factory.Email.To(disabled.Email!), Is.Empty);
     }
+
+    [Test]
+    public async Task OneAccountIsSentAtMostFiveLinksAnHour()
+    {
+        var account = await accounts.CreateAsync();
+        var asked = await Task.WhenAll(Enumerable.Range(0, 7).Select(_ => AskAsync(account.Email)));
+
+        Assert.That(asked.Select(response => response.StatusCode), Is.All.EqualTo(HttpStatusCode.Accepted));
+        Assert.That(factory.Email.To(account.Email!), Has.Count.EqualTo(5));
+
+        factory.Clock.Advance(TimeSpan.FromHours(1));
+
+        using var later = await AskAsync(account.Email);
+
+        Assert.That(factory.Email.To(account.Email!), Has.Count.EqualTo(6));
+    }
 }
