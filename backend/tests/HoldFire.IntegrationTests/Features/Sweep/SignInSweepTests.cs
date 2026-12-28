@@ -5,6 +5,7 @@ using HoldFire.Api.Features.SignIn;
 using HoldFire.IntegrationTests.Infrastructure;
 using HoldFire.Sweep;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HoldFire.IntegrationTests.Features.Sweep;
 
@@ -83,7 +84,7 @@ public class SignInSweepTests
             NewSession(null, SessionRules.AdminIdleLimit, SessionRules.AdminIdleLimit));
         await database.SaveChangesAsync();
 
-        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+        await SignInSweep.RunAsync(database, Now, NullLogger.Instance, CancellationToken.None);
 
         var left = await database.Sessions
             .AsNoTracking()
@@ -114,7 +115,7 @@ public class SignInSweepTests
         await database.SaveChangesAsync();
         database.ChangeTracker.Clear();
 
-        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+        await SignInSweep.RunAsync(database, Now, NullLogger.Instance, CancellationToken.None);
 
         var stored = await database.Attempts.SingleAsync(a => a.Id == attempt.Id);
 
@@ -139,7 +140,7 @@ public class SignInSweepTests
             NewLink(hour * 2, hour * 48, used: true));
         await database.SaveChangesAsync();
 
-        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+        await SignInSweep.RunAsync(database, Now, NullLogger.Instance, CancellationToken.None);
 
         var left = await database.AccountLinks
             .AsNoTracking()
@@ -157,7 +158,7 @@ public class SignInSweepTests
         database.AddRange(waiting, new PasskeyChallenge { Id = Guid.CreateVersion7(), State = "{}", ExpiresAt = Now });
         await database.SaveChangesAsync();
 
-        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+        await SignInSweep.RunAsync(database, Now, NullLogger.Instance, CancellationToken.None);
 
         var left = await database.PasskeyChallenges
             .AsNoTracking()
