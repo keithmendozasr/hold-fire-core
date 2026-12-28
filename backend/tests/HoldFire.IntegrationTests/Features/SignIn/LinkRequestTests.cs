@@ -78,4 +78,21 @@ public class LinkRequestTests
         Assert.That(message.Kind, Is.EqualTo(EmailKind.Invitation));
         Assert.That(message.Text, Does.Contain("https://app.holdfire.app/invitation#"));
     }
+
+    [TestCase(AccountRole.Admin)]
+    [TestCase(AccountRole.SuperAdmin)]
+    public async Task AnAdminIsToldToUseTheirPasskeyAndNeverGetsALink(AccountRole role)
+    {
+        var admin = await accounts.CreateAsync(role);
+        var responses = await Task.WhenAll(AskAsync(admin.Email), AskAsync(admin.Email));
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        var message = factory.Email.To(admin.Email!).Single();
+
+        Assert.That(responses.Select(response => response.StatusCode), Is.All.EqualTo(HttpStatusCode.Accepted));
+        Assert.That(message.Kind, Is.EqualTo(EmailKind.UseYourPasskey));
+        Assert.That(message.Text, Does.Not.Contain("http"));
+        Assert.That(database.AccountLinks.Any(link => link.AccountId == admin.Id), Is.False);
+    }
 }
