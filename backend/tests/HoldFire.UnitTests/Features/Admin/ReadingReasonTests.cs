@@ -21,6 +21,21 @@ public class ReadingReasonTests
         ReadingReasonRefusal? expected) =>
         Assert.That(ReadingReason.Check(reason, Trainee), Is.EqualTo(expected));
 
+    [TestCase("Sam A. Taylor", "Sam disputes this grade", ReadingReasonRefusal.ReasonNamesTrainee)]
+    [TestCase("Sam A. Taylor", "Asked by taylor", ReadingReasonRefusal.ReasonNamesTrainee)]
+    [TestCase("Sam A. Taylor", "Checking a disputed grade", null)]
+    [TestCase("Mary-Jane Smith", "Mary disputes this grade", ReadingReasonRefusal.ReasonNamesTrainee)]
+    [TestCase("William “Bob” Smith", "Asked by Bob", ReadingReasonRefusal.ReasonNamesTrainee)]
+    [TestCase("J. K.", "J. K. asked", ReadingReasonRefusal.ReasonNamesTrainee)]
+    [TestCase("李 明", "Asked by 明", ReadingReasonRefusal.ReasonNamesTrainee)]
+    public void OnePartOfTheNameIsEnoughToNameTheTrainee(
+        string name,
+        string reason,
+        ReadingReasonRefusal? expected) =>
+        Assert.That(
+            ReadingReason.Check(reason, new Account { Email = "someone@example.com", Name = name }),
+            Is.EqualTo(expected));
+
     [TestCase(500, null)]
     [TestCase(501, ReadingReasonRefusal.ReasonTooLong)]
     public void TheReasonHasAMaximumLength(
