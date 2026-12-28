@@ -70,4 +70,27 @@ public class GraphEmailSenderTests
             message.GetProperty("toRecipients")[0].GetProperty("emailAddress").GetProperty("address").GetString(),
             Is.EqualTo(Message.To));
     }
+
+    [Test]
+    public async Task TheAppSignsInAsItselfAndReusesTheTokenUntilItNearsItsExpiry()
+    {
+        server.Enqueue(HttpStatusCode.OK, TokenReply);
+        server.Enqueue(HttpStatusCode.Accepted);
+        server.Enqueue(HttpStatusCode.Accepted);
+        server.Enqueue(HttpStatusCode.OK, TokenReply);
+        server.Enqueue(HttpStatusCode.Accepted);
+
+        await SendAsync();
+        await SendAsync();
+        clock.Advance(TimeSpan.FromMinutes(55));
+        await SendAsync();
+
+        var tokenRequests = server.Requests
+            .Where(request => request.Uri.AbsoluteUri == "https://login.microsoftonline.com/tenant-1/oauth2/v2.0/token")
+            .ToList();
+
+        Assert.That(server.Requests, Has.Count.EqualTo(5));
+        Assert.That(tokenRequests, Has.Count.EqualTo(2));
+        Assert.That(tokenRequests[0].Body, Does.Contain("grant_type=client_credentials").And.Contain("client_secret=secret-1"));
+    }
 }
