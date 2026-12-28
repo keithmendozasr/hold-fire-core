@@ -146,4 +146,33 @@ public class LinkRequestTests
         Assert.That(failing.Logs.Lines.Where(line => line.Text.Contains(nameof(EmailKind.SignInLink))), Has.Exactly(1).Items);
         Assert.That(failing.Logs.Lines.Where(line => line.Text.Contains(account.Email!)), Is.Empty);
     }
+
+    [Test]
+    public async Task RequestsAreLimitedByTheAddressOurProxySawAndNotOneTheClientMadeUp()
+    {
+        using var limited = new HoldFireApiFactory();
+        using var configured = limited.WithWebHostBuilder(builder => builder.UseSetting(
+            $"{ClientAddressOptions.Section}:{nameof(ClientAddressOptions.LinkRequestsPerHour)}",
+            "2"));
+        using var client = configured.CreateClient();
+
+        async Task<HttpStatusCode> AskFromAsync(string forwardedFor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/sign-in/links") { Content = JsonContent.Create(new LinkRequest("not an address")) };
+
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+
+            using var response = await client.SendAsync(request);
+
+            return response.StatusCode;
+        }
+
+        var sameClient = await Task.WhenAll(
+            AskFromAsync("198.51.100.1, 203.0.113.9, 10.0.0.2"),
+            AskFromAsync("198.51.100.2, 203.0.113.9, 10.0.0.2"),
+            AskFromAsync("198.51.100.3, 203.0.113.9, 10.0.0.2"));
+
+        Assert.That(sameClient.Count(status => status == HttpStatusCode.TooManyRequests), Is.EqualTo(1));
+        Assert.That(await AskFromAsync("203.0.113.10, 10.0.0.2"), Is.EqualTo(HttpStatusCode.Accepted));
+    }
 }
