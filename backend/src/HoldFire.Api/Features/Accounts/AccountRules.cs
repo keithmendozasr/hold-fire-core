@@ -73,6 +73,14 @@ public static class AccountRules
         AccountRole to) =>
         from == AccountRole.Trainee && to != AccountRole.Trainee;
 
+    /// <summary>A new role cancels the account's links, so someone who still depends on one to get in needs another.</summary>
+    public static bool NeedsNewLink(
+        Account account,
+        AccountRole to,
+        bool hasPasskey) =>
+        NeedsNewPasskey(account.Role, to) ||
+        (account.Status == AccountStatus.Active && (account.SetUpAt is null || (to != AccountRole.Trainee && !hasPasskey)));
+
     public static AccountRefusal? CheckInvitation(Account account)
     {
         if (account.SetUpAt is not null)

@@ -179,7 +179,8 @@ public sealed class AccountAdministration(
                     return refusal;
                 }
 
-                var needsNewPasskey = AccountRules.NeedsNewPasskey(account.Role, role);
+                var hasPasskey = await database.Passkeys.AnyAsync(passkey => passkey.AccountId == account.Id, cancellationToken);
+                var needsLink = AccountRules.NeedsNewLink(account, role, hasPasskey);
 
                 account.Role = role;
                 account.CanReadReasoning = false;
@@ -187,7 +188,7 @@ public sealed class AccountAdministration(
                 await SessionEnder.EndAllAsync(database, account.Id, now, cancellationToken);
                 await AccountLinks.CancelAllAsync(database, account.Id, now, cancellationToken);
 
-                if (!needsNewPasskey)
+                if (!needsLink)
                 {
                     return default;
                 }
