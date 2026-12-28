@@ -84,4 +84,21 @@ public class ForgedAccessTests
         Assert.That(await StatusWithAsync(cookie, "/session"), Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await StatusWithAsync(cookie, "/admin/accounts"), Is.EqualTo(HttpStatusCode.Forbidden));
     }
+
+    [Test]
+    public async Task ASessionCannotBeUsedForAnotherAccount()
+    {
+        var admin = await new TestAccounts(factory).CreateAsync(AccountRole.SuperAdmin);
+
+        Assert.That(await StatusWithAsync(CookieWith(admin.Id), "/session"), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task AnEditedCookieIsRefused()
+    {
+        var cookie = CookieWith(session.AccountId);
+        var edited = $"{cookie[..^10]}{(cookie[^10] == 'A' ? 'B' : 'A')}{cookie[^9..]}";
+
+        Assert.That(await StatusWithAsync(edited, "/session"), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
 }
