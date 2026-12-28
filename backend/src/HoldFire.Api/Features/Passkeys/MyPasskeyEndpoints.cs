@@ -67,7 +67,7 @@ public static class MyPasskeyEndpoints
         return TypedResults.Ok(await ceremonies.BeginRegistrationAsync(account, httpContext, cancellationToken));
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> AddAsync(
+    private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> AddAsync(
         PasskeyAnswer answer,
         HoldFireDbContext database,
         PasskeyCeremonies ceremonies,
@@ -75,7 +75,8 @@ public static class MyPasskeyEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var accountId = httpContext.GetCurrentSession().AccountId;
+        var session = httpContext.GetCurrentSession();
+        var accountId = session.AccountId;
 
         if (await ceremonies.CompleteRegistrationAsync(answer, accountId, httpContext, cancellationToken) is not { } passkey)
         {
@@ -86,7 +87,13 @@ public static class MyPasskeyEndpoints
 
         var account = await database.LockAccountAsync(accountId, cancellationToken);
 
-        if (account is null || !PasskeyRules.CanAdd(await CountAsync(database, accountId, cancellationToken)))
+        // What this request waited for may have ended its session and removed the account's passkeys, and a new one must not outlive that (ADR 0005).
+        if (account is null || !await database.Sessions.AnyAsync(s => s.Id == session.SessionId && s.EndedAt == null, cancellationToken))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        if (!PasskeyRules.CanAdd(await CountAsync(database, accountId, cancellationToken)))
         {
             return PasskeyProblems.TooMany();
         }
