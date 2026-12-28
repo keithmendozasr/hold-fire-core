@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.3 |
+| Version | 0.4 |
 | Date | 2026-12-27 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Draft |
-| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting), [0003](../adr/0003-frontend-framework-tooling-and-serving.md) (frontend framework, tooling and serving) |
+| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting), [0003](../adr/0003-frontend-framework-tooling-and-serving.md) (frontend framework, tooling and serving), [0007](../adr/0007-account-deletion-and-audit-log.md) (account deletion and the audit log) |
 
 This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 20, 21, 22 and 24, the flag count in [Grade disputes](0001-product-vision.md#grade-disputes), and the cost-per-grade report in requirement 25. Detail requirements keep 0001's numbers (20.1 is the first detail of requirement 20); the flag count is GD.6. Anything 0001 does not state is marked **(proposal)**. Recording grading time, token usage and cost data is in [0005](0005-grading-and-results.md); this PRD shows it. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 4, alongside 0006.
 
@@ -43,7 +43,7 @@ Keith needs to see whether a scenario is working (who ran it, how they scored, w
 - 21.1 For each scenario, the report shows the split of Shoot and No Shoot calls and the share of wrong calls. A "no decision" is never a wrong call (0001 No-decision feedback).
 - 20.2 Preview and test-grade runs never count ([0003](0003-scenario-authoring.md) 16.3, 16.4).
 - 20.3 Figures can be shown per scenario version as well as for the scenario as a whole **(proposal: a version can grade differently after an edit)**.
-- 20.4 A deleted user's attempts keep counting in every figure in this PRD, as anonymous figures that hold nothing identifying the user ([0002](0002-accounts-and-admin-access.md) 14.5). Carrying out a deletion must not change a reported figure, and the user still counts once wherever a figure counts users.
+- 20.4 A deleted user's attempts keep counting in every figure in this PRD, as anonymous figures that hold nothing identifying the user ([0002](0002-accounts-and-admin-access.md) 14.5). Carrying out a deletion must not change a reported figure, and the user still counts once wherever a figure counts users. What is kept has the attempt's start time only to the hour, so reports round every attempt's start time down to the hour ([ADR 0007](../adr/0007-account-deletion-and-audit-log.md)).
 
 **Privacy (0001 req 22)**
 
@@ -109,3 +109,4 @@ Exports, per-user reports, trainer and agency reports, and discount-code redempt
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 4. |
 | 0.3 | 2026-12-27 | A deleted user's attempts stay in the figures anonymously (20.4), as 0002 settled. Brought in line with 0001, 0004 and 0005 as built: a "no decision" is never a wrong call and has no score, Other text instead of explanations, no grading feedback in reports, and stored attempts can lag until the sweep. The "no decision" question is narrowed and one on replays added. |
+| 0.4 | 2026-12-27 | Start times are rounded down to the hour in every figure (20.4), so a deletion does not move them. Linked ADR 0007. |
