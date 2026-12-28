@@ -60,4 +60,35 @@ public class SignInSweepTests
             ExpiresAt = Now - age + lifetime,
             UsedAt = used ? Now - age : null,
         };
+
+    [Test]
+    public async Task SessionsThatEndedOrExpiredAreDeleted()
+    {
+        var minute = TimeSpan.FromMinutes(1);
+        Session[] kept =
+        [
+            NewSession(SessionMode.Trainee, SessionRules.TraineeMaxLength - minute, SessionRules.TraineeIdleLimit - minute),
+            NewSession(SessionMode.Admin, SessionRules.AdminMaxLength - minute, SessionRules.AdminIdleLimit - minute),
+            NewSession(null, minute, minute),
+        ];
+
+        database.AddRange(kept.AsEnumerable());
+        database.AddRange(
+            NewSession(SessionMode.Trainee, minute, minute, ended: true),
+            NewSession(SessionMode.Trainee, SessionRules.TraineeIdleLimit, SessionRules.TraineeIdleLimit),
+            NewSession(SessionMode.Trainee, SessionRules.TraineeMaxLength, minute),
+            NewSession(SessionMode.Admin, SessionRules.AdminIdleLimit, SessionRules.AdminIdleLimit),
+            NewSession(SessionMode.Admin, SessionRules.AdminMaxLength, minute),
+            NewSession(null, SessionRules.AdminIdleLimit, SessionRules.AdminIdleLimit));
+        await database.SaveChangesAsync();
+
+        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+
+        var left = await database.Sessions
+            .AsNoTracking()
+            .Select(session => session.Id)
+            .ToListAsync();
+
+        Assert.That(left, Is.EquivalentTo(kept.Select(session => session.Id)));
+    }
 }
