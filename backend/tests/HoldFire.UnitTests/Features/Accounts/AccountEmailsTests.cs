@@ -46,4 +46,11 @@ public class AccountEmailsTests
         Assert.That(message.Html, Does.Contain(Support));
         Assert.That(message.Html, Does.Not.Contain("<img").And.Not.Contain("src=").And.Not.Contain("url("));
     }
+
+    [Test]
+    public void TheLifetimeIsGivenInHoursOrMinutes()
+    {
+        Assert.That(WithLink[0].Text, Does.Contain("expires in 48 hours"));
+        Assert.That(WithLink[1].Text, Does.Contain("expires in 10 minutes"));
+    }
 }
