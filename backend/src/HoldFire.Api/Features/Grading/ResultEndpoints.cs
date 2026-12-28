@@ -2,6 +2,7 @@ using HoldFire.Api.Data;
 using HoldFire.Api.Features.Attempts;
 using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.Media;
+using HoldFire.Api.Infrastructure.Problems;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -129,14 +130,14 @@ public static class ResultEndpoints
 
         if (result.Refusal is not null)
         {
-            return Refused(StatusCodes.Status409Conflict, result.Refusal.Value.ToString(), "The attempt changed while this request ran. Try again.");
+            return CodedProblem.Create(StatusCodes.Status409Conflict, result.Refusal.Value.ToString(), "The attempt changed while this request ran. Try again.");
         }
 
         if (refusal is { } refused)
         {
             return refused == RetryRefusal.GradingRetryLimitReached
-                ? Refused(StatusCodes.Status429TooManyRequests, refused.ToString(), "Grading can be retried again tomorrow.")
-                : Refused(StatusCodes.Status409Conflict, refused.ToString(), "Only an attempt that could not be graded can be graded again.");
+                ? CodedProblem.Create(StatusCodes.Status429TooManyRequests, refused.ToString(), "Grading can be retried again tomorrow.")
+                : CodedProblem.Create(StatusCodes.Status409Conflict, refused.ToString(), "Only an attempt that could not be graded can be graded again.");
         }
 
         await grading.GradeAsync(id, claimed.GradingRunId!.Value, CancellationToken.None);
@@ -195,13 +196,4 @@ public static class ResultEndpoints
             attempt.Questions,
             $"/attempts/{attempt.Id}/result/image",
             await CheckRetryAsync(database, attempt, now, cancellationToken) is null);
-
-    private static ProblemHttpResult Refused(
-        int status,
-        string code,
-        string title) =>
-        TypedResults.Problem(
-            statusCode: status,
-            title: title,
-            extensions: new Dictionary<string, object?> { ["code"] = code });
 }
