@@ -115,6 +115,27 @@ public partial class SuperAdminScriptTests
     }
 
     [Test]
+    public async Task ItRecoversASuperAdminByRemovingPasskeysAndEndingSessions()
+    {
+        var account = await accounts.CreateAsync(AccountRole.SuperAdmin);
+        var lost = await accounts.SetUpPasskeyAsync(account);
+
+        using var before = await accounts.SignInWithPasskeyAsync(account, lost, SessionMode.Admin);
+
+        var token = TokenIn(await RunAsync(account.Email!));
+
+        using var ended = await before.GetAsync("/session");
+        using var begun = await anyone.PostAsync("/sign-in/passkey/options", null);
+        using var withLost = await anyone.PostAsJsonAsync(
+            "/sign-in/passkey",
+            lost.SignIn((await begun.Content.ReadFromJsonAsync<PasskeyPrompt>())!));
+        using var after = await accounts.SignInWithPasskeyAsync(account, await RegisterAsync(token), SessionMode.Admin);
+
+        Assert.That(ended.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(withLost.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
     public async Task ItsLinkLastsTenMinutes()
     {
         var token = TokenIn(await RunAsync($"late-{Guid.NewGuid():N}@holdfire.app"));
