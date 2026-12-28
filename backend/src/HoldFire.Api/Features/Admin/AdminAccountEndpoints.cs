@@ -18,6 +18,10 @@ public sealed record AdminAccountView(
     DateTimeOffset CreatedAt,
     int AttemptCount);
 
+public sealed record SearchAccountsRequest(
+    string? Search,
+    int? Page);
+
 public sealed record CreateAccountRequest(
     string? Email,
     AccountRole? Role);
@@ -39,7 +43,7 @@ public static class AdminAccountEndpoints
         var accounts = admin.MapGroup("/accounts");
         var account = accounts.MapGroup("/{id:guid}");
 
-        accounts.MapGet("", ListAsync);
+        accounts.MapPost("/search", SearchAsync);
         accounts.MapPost("", CreateAsync);
         account.MapGet("", GetAsync);
         account.MapPost("/invitation", ResendInvitationAsync);
@@ -61,17 +65,17 @@ public static class AdminAccountEndpoints
         return admin;
     }
 
-    private static async Task<Ok<Page<AdminAccountView>>> ListAsync(
-        string? search,
-        int? page,
+    /// <summary>A POST, so that names and email addresses stay out of access logs, which outlive a deleted account.</summary>
+    private static async Task<Ok<Page<AdminAccountView>>> SearchAsync(
+        SearchAccountsRequest request,
         HoldFireDbContext database,
         CancellationToken cancellationToken)
     {
         var accounts = database.Accounts.AsNoTracking();
 
-        if (!string.IsNullOrWhiteSpace(search))
+        if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var pattern = $"%{EscapeLike(search.Trim())}%";
+            var pattern = $"%{EscapeLike(request.Search.Trim())}%";
 
             accounts = accounts.Where(account => EF.Functions.ILike(account.Email!, pattern, @"\") ||
                 EF.Functions.ILike(account.Name!, pattern, @"\"));
@@ -81,7 +85,7 @@ public static class AdminAccountEndpoints
             .OrderBy(account => account.Email)
             .ThenBy(account => account.Id);
 
-        return TypedResults.Ok(await ToViews(sorted, database).ToPageAsync(page, cancellationToken));
+        return TypedResults.Ok(await ToViews(sorted, database).ToPageAsync(request.Page, cancellationToken));
     }
 
     private static async Task<Results<Ok<AdminAccountView>, NotFound>> GetAsync(

@@ -82,7 +82,7 @@ public class ForgedAccessTests
             new Claim("role", nameof(AccountRole.SuperAdmin)));
 
         Assert.That(await StatusWithAsync(cookie, "/session"), Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(await StatusWithAsync(cookie, "/admin/accounts"), Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await StatusWithAsync(cookie, "/admin/audit-log"), Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
     [Test]

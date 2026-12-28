@@ -29,7 +29,7 @@ public class AdminAuthorizationTests
 
     private static readonly (string Method, string Path, Group Allowed)[] Endpoints =
     [
-        ("GET", "/admin/accounts", Group.Admins),
+        ("POST", "/admin/accounts/search", Group.Admins),
         ("POST", "/admin/accounts", Group.Admins),
         ("GET", "/admin/accounts/{id:guid}", Group.Admins),
         ("POST", "/admin/accounts/{id:guid}/invitation", Group.Admins),

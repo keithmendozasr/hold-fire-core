@@ -306,9 +306,9 @@ public class AccountAdministrationTests
         await TestScenarios.AddAttemptAsync(account.Id, scheduling, AttemptState.Abandoned);
 
         using var admin = await accounts.SignInNewAdminAsync();
-        using var byEmail = await admin.GetAsync($"/admin/accounts?search={account.Email!.ToUpperInvariant()}");
-        using var byName = await admin.GetAsync($"/admin/accounts?search={Uri.EscapeDataString(account.Name!)}");
-        using var byWildcard = await admin.GetAsync("/admin/accounts?search=%25");
+        using var byEmail = await admin.PostAsync("/admin/accounts/search", new SearchAccountsRequest(account.Email!.ToUpperInvariant(), null));
+        using var byName = await admin.PostAsync("/admin/accounts/search", new SearchAccountsRequest(account.Name, null));
+        using var byWildcard = await admin.PostAsync("/admin/accounts/search", new SearchAccountsRequest("%", null));
 
         var found = (await byEmail.Content.ReadFromJsonAsync<Page<AdminAccountView>>(SessionClient.Json))!.Items.Single();
 
