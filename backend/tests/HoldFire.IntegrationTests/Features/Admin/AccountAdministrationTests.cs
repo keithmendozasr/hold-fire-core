@@ -236,6 +236,41 @@ public class AccountAdministrationTests
     }
 
     [Test]
+    public async Task ANewRoleReplacesAnInvitationNotUsedYet()
+    {
+        var account = await accounts.CreateAsync(AccountRole.Admin, setUp: false);
+        var earlier = await accounts.IssueLinkAsync(account, LinkPurpose.Invitation);
+
+        using var superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+
+        var change = await ChangeAsync(superAdmin.PostAsync($"/admin/accounts/{account.Id}/role", new ChangeRoleRequest(AccountRole.Trainee)));
+
+        Assert.That(change.EmailSent, Is.True);
+        Assert.That(
+            await StatusOfAsync(anyone.PostAsJsonAsync("/invitations/accept", new AcceptInvitationRequest(earlier, "New Trainee"))),
+            Is.EqualTo(HttpStatusCode.Gone));
+        Assert.That(
+            await StatusOfAsync(anyone.PostAsJsonAsync(
+                "/invitations/accept",
+                new AcceptInvitationRequest(factory.Email.LastTokenTo(account.Email!), "New Trainee"))),
+            Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task ANewAdminRoleReplacesASetupLinkNotUsedYet()
+    {
+        var account = await accounts.CreateAsync(AccountRole.Admin);
+
+        await accounts.IssueLinkAsync(account, LinkPurpose.PasskeySetup);
+
+        using var superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+
+        await ChangeAsync(superAdmin.PostAsync($"/admin/accounts/{account.Id}/role", new ChangeRoleRequest(AccountRole.SuperAdmin)));
+
+        Assert.That(factory.Email.To(account.Email!).Single().Kind, Is.EqualTo(EmailKind.PasskeySetupLink));
+    }
+
+    [Test]
     public async Task LosingTheAdminRoleEndsTheSessionAndThePermission()
     {
         using var superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
