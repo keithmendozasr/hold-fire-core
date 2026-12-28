@@ -140,4 +140,28 @@ public class AuditLogTests
         Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await EntriesAboutAsync(account.Id), Is.Empty);
     }
+
+    [Test]
+    public async Task AnAdminsOwnPasskeyChangesAreRecorded()
+    {
+        using var admin = await accounts.SignInNewAdminAsync();
+        using var begun = await admin.PostAsync("/me/passkeys/options");
+        using var added = await admin.PostAsync(
+            "/me/passkeys",
+            new SoftwarePasskey().Register((await begun.Content.ReadFromJsonAsync<PasskeyPrompt>())!));
+        using var listed = await admin.GetAsync("/me/passkeys");
+
+        var passkeys = (await listed.Content.ReadFromJsonAsync<List<PasskeyView>>())!;
+
+        using var removed = await admin.DeleteAsync($"/me/passkeys/{passkeys[0].Id}");
+
+        Assert.That(
+            (await EntriesAboutAsync(admin.AccountId)).Select(entry => (entry.Action, entry.ActorAccountId)),
+            Is.EquivalentTo(new (AuditAction, Guid?)[]
+            {
+                (AuditAction.PasskeyAdded, admin.AccountId),
+                (AuditAction.PasskeyAdded, admin.AccountId),
+                (AuditAction.PasskeyRemoved, admin.AccountId),
+            }));
+    }
 }
