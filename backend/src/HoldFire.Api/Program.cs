@@ -3,7 +3,6 @@ using HoldFire.Api.Data;
 using HoldFire.Api.Features.Accounts;
 using HoldFire.Api.Features.Admin;
 using HoldFire.Api.Features.Attempts;
-using HoldFire.Api.Features.DevSignIn;
 using HoldFire.Api.Features.Disclaimer;
 using HoldFire.Api.Features.Grading;
 using HoldFire.Api.Features.Health;
@@ -50,7 +49,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
-app.MapDevSignInEndpoints(app.Environment);
 app.MapSessionEndpoints();
 app.MapSignInEndpoints();
 app.MapPasskeySignInEndpoints();

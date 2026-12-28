@@ -60,7 +60,6 @@ public class SessionEndpointsTests
         [
             HealthEndpoints.LivePath,
             HealthEndpoints.ReadyPath,
-            "/dev/sign-in",
             "/invitations/accept",
             "/passkey-setup",
             "/passkey-setup/options",
