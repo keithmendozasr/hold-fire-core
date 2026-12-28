@@ -194,6 +194,49 @@ public class AccountAdministrationTests
     }
 
     [Test]
+    public async Task ATraineeMadeAnAdminNeedsANewPasskey()
+    {
+        var account = await accounts.CreateAsync();
+
+        await using (var database = PostgresDatabase.CreateContext())
+        {
+            account.Email = $"user-{account.Id:N}@holdfire.app";
+            database.Accounts.Update(account);
+            await database.SaveChangesAsync();
+        }
+
+        using var superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+        using var trainee = await accounts.SignInWithLinkAsync(account);
+        using var begun = await trainee.PostAsync("/me/passkeys/options");
+        using var added = await trainee.PostAsync(
+            "/me/passkeys",
+            new SoftwarePasskey().Register((await begun.Content.ReadFromJsonAsync<PasskeyPrompt>())!));
+
+        Assert.That(await PasskeysOfAsync(account.Id), Is.EqualTo(1));
+
+        await ChangeAsync(superAdmin.PostAsync($"/admin/accounts/{account.Id}/role", new ChangeRoleRequest(AccountRole.Admin)));
+
+        Assert.That(await PasskeysOfAsync(account.Id), Is.Zero);
+        Assert.That(await StatusOfAsync(trainee.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(factory.Email.To(account.Email!).Single().Kind, Is.EqualTo(EmailKind.PasskeySetupLink));
+    }
+
+    [Test]
+    public async Task LosingTheAdminRoleEndsTheSessionAndThePermission()
+    {
+        using var superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+        using var target = await accounts.SignInNewAdminAsync();
+
+        await ChangeAsync(superAdmin.PostAsync($"/admin/accounts/{target.AccountId}/reasoning-permission", new ReasoningPermissionRequest(true)));
+        await ChangeAsync(superAdmin.PostAsync($"/admin/accounts/{target.AccountId}/role", new ChangeRoleRequest(AccountRole.Trainee)));
+
+        var stored = await TestAccounts.StoredAsync(target.AccountId);
+
+        Assert.That((stored.Role, stored.CanReadReasoning), Is.EqualTo((AccountRole.Trainee, false)));
+        Assert.That(await StatusOfAsync(target.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
     public async Task TwoSuperAdminsWhoDisableEachOtherAtOnceLeaveOneActive()
     {
         using var one = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
