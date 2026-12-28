@@ -18,4 +18,16 @@ public class EmailStartupTests
         using var configured = factory.WithWebHostBuilder(builder => builder.UseSetting($"{EmailOptions.Section}:{setting}", value));
         using var client = configured.CreateClient(new WebApplicationFactoryClientOptions());
     }
+
+    [TestCase("Development", "Provider", "")]
+    [TestCase("Development", "Provider", "Graph")]
+    [TestCase("Development", "FromAddress", "")]
+    [TestCase("Production", "Smtp:Security", "None")]
+    [TestCase("Production", "Smtp:Security", "StartTlsWhenAvailable")]
+    [TestCase("Production", "Smtp:Password", "")]
+    public void AnIncompleteOrUnprotectedSenderStopsTheStart(
+        string environment,
+        string setting,
+        string value) =>
+        Assert.That(() => Start(environment, setting, value), Throws.TypeOf<OptionsValidationException>());
 }
