@@ -72,4 +72,16 @@ public class ForgedAccessTests
 
         return response.StatusCode;
     }
+
+    [Test]
+    public async Task ARoleInTheCookieGivesNothing()
+    {
+        var cookie = CookieWith(
+            session.AccountId,
+            new Claim(ClaimTypes.Role, nameof(AccountRole.SuperAdmin)),
+            new Claim("role", nameof(AccountRole.SuperAdmin)));
+
+        Assert.That(await StatusWithAsync(cookie, "/session"), Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await StatusWithAsync(cookie, "/admin/accounts"), Is.EqualTo(HttpStatusCode.Forbidden));
+    }
 }
