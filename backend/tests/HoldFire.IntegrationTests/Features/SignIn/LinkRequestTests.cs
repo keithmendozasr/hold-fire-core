@@ -129,4 +129,21 @@ public class LinkRequestTests
 
         Assert.That(factory.Email.To(account.Email!), Has.Count.EqualTo(6));
     }
+
+    [Test]
+    public async Task AFailedSendGetsTheSameAnswerAndIsLoggedWithoutTheAddress()
+    {
+        using var failing = new HoldFireApiFactory();
+        using var client = failing.CreateClient();
+
+        var account = await new TestAccounts(failing).CreateAsync();
+
+        failing.Email.Failing = true;
+
+        using var response = await client.PostAsJsonAsync("/sign-in/links", new LinkRequest(account.Email));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        Assert.That(failing.Logs.Lines.Where(line => line.Text.Contains(nameof(EmailKind.SignInLink))), Has.Exactly(1).Items);
+        Assert.That(failing.Logs.Lines.Where(line => line.Text.Contains(account.Email!)), Is.Empty);
+    }
 }
