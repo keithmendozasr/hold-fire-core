@@ -45,4 +45,20 @@ public class AccountRulesTests
 
         Assert.That(AccountRules.CheckActor(self.Id, self.Role, self), Is.EqualTo(AccountRefusal.OwnAccount));
     }
+
+    [TestCase(AccountRole.Trainee, "new@example.com", null)]
+    [TestCase(AccountRole.Trainee, null, AccountRefusal.EmailNotValid)]
+    [TestCase(AccountRole.Admin, "new@example.com", AccountRefusal.AdminAddressRequired)]
+    [TestCase(AccountRole.SuperAdmin, "new@example.com", AccountRefusal.AdminAddressRequired)]
+    public void AnAdminAccountNeedsAHoldFireAddress(
+        AccountRole role,
+        string? email,
+        AccountRefusal? expected) =>
+        Assert.That(AccountRules.CheckCreate(AccountRole.SuperAdmin, role, email), Is.EqualTo(expected));
+
+    [Test]
+    public void ATraineeWithAnotherAddressCannotBecomeAnAdmin() =>
+        Assert.That(
+            AccountRules.CheckRoleChange(Make(email: "someone@example.com"), AccountRole.Admin, 1),
+            Is.EqualTo(AccountRefusal.AdminAddressRequired));
 }
