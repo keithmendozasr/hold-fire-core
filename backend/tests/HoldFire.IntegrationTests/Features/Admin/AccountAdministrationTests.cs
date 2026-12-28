@@ -248,4 +248,23 @@ public class AccountAdministrationTests
 
         Assert.That(statuses.Count(status => status == HttpStatusCode.OK), Is.EqualTo(1));
     }
+
+    [Test]
+    public async Task AnAdminFindsAUserWithTheirStatusAndAttemptCount()
+    {
+        var account = await accounts.CreateAsync(status: AccountStatus.Disabled);
+
+        await TestScenarios.AddAttemptAsync(account.Id, scheduling, AttemptState.Abandoned);
+
+        using var admin = await accounts.SignInNewAdminAsync();
+        using var byEmail = await admin.GetAsync($"/admin/accounts?search={account.Email!.ToUpperInvariant()}");
+        using var byName = await admin.GetAsync($"/admin/accounts?search={Uri.EscapeDataString(account.Name!)}");
+        using var byWildcard = await admin.GetAsync("/admin/accounts?search=%25");
+
+        var found = (await byEmail.Content.ReadFromJsonAsync<Page<AdminAccountView>>(SessionClient.Json))!.Items.Single();
+
+        Assert.That((found.Id, found.Status, found.AttemptCount), Is.EqualTo((account.Id, AccountStatus.Disabled, 1)));
+        Assert.That((await byName.Content.ReadFromJsonAsync<Page<AdminAccountView>>(SessionClient.Json))!.Items.Single().Id, Is.EqualTo(account.Id));
+        Assert.That((await byWildcard.Content.ReadFromJsonAsync<Page<AdminAccountView>>(SessionClient.Json))!.Total, Is.Zero);
+    }
 }
