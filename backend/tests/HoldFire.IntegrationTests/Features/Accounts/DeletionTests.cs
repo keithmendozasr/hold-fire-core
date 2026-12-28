@@ -141,4 +141,93 @@ public class DeletionTests
 
         Assert.That((await TestAccounts.StoredAsync(account.Id)).DeletionRequestedAt, Is.Not.Null);
     }
+
+    [Test]
+    public async Task ADeletionRemovesEverythingButAnonymousFigures()
+    {
+        var reasoning = $"He turned toward me {Guid.NewGuid():N}.";
+        var otherText = $"Glare on the screen {Guid.NewGuid():N}.";
+        var account = await accounts.CreateAsync();
+        var bystander = await accounts.CreateAsync();
+        var run = new ScenarioRun(factory, scheduling);
+
+        using var other = await SignInAsync(bystander);
+        using var trainee = await SignInAsync(account);
+
+        var kept = await run.SubmitAsync(other);
+        var graded = await run.SubmitAsync(trainee, reasoning: reasoning);
+
+        var noDecision = await run.SubmitNoDecisionAsync(trainee, NoDecisionReason.Other, otherText);
+        var running = await run.CallAsync(trainee, Decision.Shoot);
+
+        await StatusOfAsync(trainee.PostAsync("/me/deletion-request"));
+
+        Assert.That(await DeleteAsync(account), Is.EqualTo(HttpStatusCode.OK));
+
+        foreach (var gone in new[] { account.Email!, account.Name!, reasoning, otherText, $"{graded}", $"{noDecision}", $"{running}" })
+        {
+            Assert.That(await TablesHoldingAsync(gone), Is.Empty, gone);
+        }
+
+        Assert.That(await TablesHoldingAsync($"{account.Id}"), Is.EqualTo(new[] { "audit_entries" }));
+        Assert.That(await StatusOfAsync(trainee.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await ScenarioRun.StoredAsync(kept)).Reasoning, Is.EqualTo(ScenarioRun.Reasoning));
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        var figures = await database.DeletedUserAttempts
+            .Where(figure => figure.SchedulingId == scheduling.Id)
+            .ToListAsync();
+        var gradedFigures = figures.Single(figure => figure.State == AttemptState.Submitted);
+
+        Assert.That(
+            figures.Select(figure => figure.State),
+            Is.EquivalentTo(new[] { AttemptState.Submitted, AttemptState.NoDecisionSubmitted, AttemptState.Abandoned }));
+        Assert.That(figures.Select(figure => figure.PersonId).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(
+            figures.Select(figure => figure.StartedInHour),
+            Is.All.EqualTo(new DateTimeOffset(2037, 3, 1, 15, 0, 0, TimeSpan.Zero)));
+        Assert.That(
+            (gradedFigures.Decision, gradedFigures.Score, gradedFigures.GradingStatus, gradedFigures.ReachedReady),
+            Is.EqualTo((Decision.NoShoot, FakeGraderClient.Score, GradingStatus.Graded, true)));
+        Assert.That(
+            (gradedFigures.GraderCalls, gradedFigures.InputTokens, gradedFigures.OutputTokens, gradedFigures.CacheReadTokens),
+            Is.EqualTo((1, FakeGraderClient.Usage.InputTokens, FakeGraderClient.Usage.OutputTokens, FakeGraderClient.Usage.CacheReadTokens)));
+    }
+
+    [Test]
+    public async Task ADeletionDuringGradingLeavesNoGrade()
+    {
+        var account = await accounts.CreateAsync();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<GraderReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        factory.Grader.Enqueue(_ =>
+        {
+            asked.SetResult();
+
+            return answer.Task;
+        });
+
+        using var trainee = await SignInAsync(account);
+
+        var attemptId = await new ScenarioRun(factory, scheduling).CallAsync(trainee, Decision.NoShoot);
+        var submit = trainee.PostAsync($"/attempts/{attemptId}/reasoning", new ReasoningRequest(ScenarioRun.Reasoning));
+
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await StatusOfAsync(trainee.PostAsync("/me/deletion-request"));
+
+        Assert.That(await DeleteAsync(account), Is.EqualTo(HttpStatusCode.OK));
+
+        answer.SetResult(FakeGraderClient.Valid(GraderTask.Grade));
+
+        using var submitted = await submit.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        var figure = await database.DeletedUserAttempts.SingleAsync(f => f.SchedulingId == scheduling.Id);
+
+        Assert.That((figure.GradingStatus, figure.Score), Is.EqualTo((GradingStatus.NotGraded, (int?)null)));
+        Assert.That(await TablesHoldingAsync($"{attemptId}"), Is.Empty);
+    }
 }
