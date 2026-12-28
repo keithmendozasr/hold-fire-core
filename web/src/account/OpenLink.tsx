@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import type { Session } from '../api/accounts.ts';
 import { useApi } from '../api/ApiContext.ts';
 import { ApiError } from '../api/http.ts';
@@ -68,7 +68,7 @@ export default function OpenLink({ link, onSignedIn, onSignIn }: OpenLinkProps)
     }
   }
 
-  function submit(event: FormEvent)
+  function submit(event: SubmitEvent)
   {
     event.preventDefault();
     open.run(async () =>

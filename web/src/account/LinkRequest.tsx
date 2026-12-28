@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useApi } from '../api/ApiContext.ts';
 import ErrorMessage from '../ErrorMessage.tsx';
 import { useAction } from '../useAction.ts';
@@ -11,7 +11,7 @@ export default function LinkRequest()
   const [email, setEmail] = useState('');
   const [askedFor, setAskedFor] = useState<string | null>(null);
 
-  function submit(event: FormEvent)
+  function submit(event: SubmitEvent)
   {
     event.preventDefault();
     request.run(async () =>
