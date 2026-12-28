@@ -56,4 +56,42 @@ public class PasskeySignInTests
 
         return response.StatusCode;
     }
+
+    [Test]
+    public async Task AnAdminsSessionOpensNothingUntilTheyChoose()
+    {
+        using var admin = await accounts.SignInNewAdminAsync(mode: null);
+
+        var session = await (await admin.GetAsync("/session")).Content.ReadFromJsonAsync<SessionView>(SessionClient.Json);
+
+        Assert.That(session!.Mode, Is.Null);
+        Assert.That(await StatusOfAsync(admin.GetAsync("/library")), Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await StatusOfAsync(admin.GetAsync("/me/passkeys")), Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [TestCase(SessionMode.Admin, HttpStatusCode.Forbidden, HttpStatusCode.OK)]
+    [TestCase(SessionMode.Trainee, HttpStatusCode.OK, HttpStatusCode.Forbidden)]
+    public async Task AnAdminTrainsOrAdministersButNotBothInOneSession(
+        SessionMode mode,
+        HttpStatusCode training,
+        HttpStatusCode ownPasskeys)
+    {
+        using var admin = await accounts.SignInNewAdminAsync(mode: mode);
+
+        var other = mode == SessionMode.Admin ? SessionMode.Trainee : SessionMode.Admin;
+
+        Assert.That(await StatusOfAsync(admin.PostAsync("/session/mode", new ChooseModeRequest(other))), Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await StatusOfAsync(admin.GetAsync("/library")), Is.EqualTo(training));
+        Assert.That(await StatusOfAsync(admin.GetAsync("/me/passkeys")), Is.EqualTo(ownPasskeys));
+    }
+
+    [Test]
+    public async Task ATraineesSessionCannotBecomeAnAdminSession()
+    {
+        using var trainee = await accounts.SignInWithLinkAsync(await accounts.CreateAsync());
+
+        Assert.That(
+            await StatusOfAsync(trainee.PostAsync("/session/mode", new ChooseModeRequest(SessionMode.Admin))),
+            Is.EqualTo(HttpStatusCode.Conflict));
+    }
 }
