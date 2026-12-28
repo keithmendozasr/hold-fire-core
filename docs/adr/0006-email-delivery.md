@@ -1,6 +1,6 @@
 # ADR-0006: Email delivery
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Deciders:** Keith Mendoza (product owner and code owner)
 - **Related PRDs:** PRD-0001, PRD-0002
