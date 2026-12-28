@@ -8,6 +8,8 @@ public class HoldFireDbContext(DbContextOptions<HoldFireDbContext> options) : Db
 
     public DbSet<Session> Sessions => Set<Session>();
 
+    public DbSet<AccountLink> AccountLinks => Set<AccountLink>();
+
     public DbSet<Scenario> Scenarios => Set<Scenario>();
 
     public DbSet<ScenarioVersion> ScenarioVersions => Set<ScenarioVersion>();
