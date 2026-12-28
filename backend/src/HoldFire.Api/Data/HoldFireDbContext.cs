@@ -28,6 +28,8 @@ public class HoldFireDbContext(DbContextOptions<HoldFireDbContext> options) : Db
 
     public DbSet<GraderCall> GraderCalls => Set<GraderCall>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(HoldFireDbContext).Assembly);
 }
