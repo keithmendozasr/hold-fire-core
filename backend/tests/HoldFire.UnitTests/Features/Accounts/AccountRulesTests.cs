@@ -22,4 +22,27 @@ public class AccountRulesTests
             SetUpAt = setUp ? DateTimeOffset.UnixEpoch : null,
             CanReadReasoning = canReadReasoning,
         };
+
+    [TestCase(AccountRole.Admin, AccountRole.Trainee, null)]
+    [TestCase(AccountRole.Admin, AccountRole.Admin, AccountRefusal.NotAllowed)]
+    [TestCase(AccountRole.Admin, AccountRole.SuperAdmin, AccountRefusal.NotAllowed)]
+    [TestCase(AccountRole.SuperAdmin, AccountRole.Trainee, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountRole.Admin, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountRole.SuperAdmin, null)]
+    public void OnlyASuperAdminActsOnAdminAccounts(
+        AccountRole actor,
+        AccountRole target,
+        AccountRefusal? expected)
+    {
+        Assert.That(AccountRules.CheckActor(Guid.NewGuid(), actor, Make(target)), Is.EqualTo(expected));
+        Assert.That(AccountRules.CheckCreate(actor, target, "new@holdfire.app"), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void NobodyChangesTheirOwnAccount()
+    {
+        var self = Make(AccountRole.SuperAdmin);
+
+        Assert.That(AccountRules.CheckActor(self.Id, self.Role, self), Is.EqualTo(AccountRefusal.OwnAccount));
+    }
 }
