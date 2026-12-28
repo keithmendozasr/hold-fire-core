@@ -72,6 +72,8 @@ public sealed class SessionClient : IDisposable
             new HttpRequestMessage(HttpMethod.Post, path) { Content = body is null ? null : JsonContent.Create(body, options: Json) },
             cancellationToken);
 
+    public Task<HttpResponseMessage> DeleteAsync(string path) => SendAsync(new HttpRequestMessage(HttpMethod.Delete, path));
+
     public void Dispose() => http.Dispose();
 
     private static HttpClient CreateHttpClient(HoldFireApiFactory factory) =>

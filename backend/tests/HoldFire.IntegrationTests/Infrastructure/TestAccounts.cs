@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using HoldFire.Api.Data;
 using HoldFire.Api.Features.Accounts;
+using HoldFire.Api.Features.Passkeys;
+using HoldFire.Api.Features.Sessions;
 using HoldFire.Api.Features.SignIn;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,5 +66,63 @@ public sealed class TestAccounts(HoldFireApiFactory factory)
         response.EnsureSuccessStatusCode();
 
         return SessionClient.FromSignIn(factory, response, account.Id);
+    }
+
+    /// <summary>Registers a passkey on an admin account through a setup link.</summary>
+    public async Task<SoftwarePasskey> SetUpPasskeyAsync(Account account)
+    {
+        using var http = factory.CreateClient();
+
+        var token = await IssueLinkAsync(account, LinkPurpose.PasskeySetup);
+        var passkey = new SoftwarePasskey();
+
+        using var begun = await http.PostAsJsonAsync("/passkey-setup/options", new PasskeySetupOptionsRequest(token));
+
+        var answer = passkey.Register((await begun.Content.ReadFromJsonAsync<PasskeyPrompt>())!);
+
+        using var response = await http.PostAsJsonAsync(
+            "/passkey-setup",
+            new PasskeySetupRequest(token, null, answer.ChallengeId, answer.Credential));
+
+        response.EnsureSuccessStatusCode();
+
+        return passkey;
+    }
+
+    /// <summary>Signs in with a passkey and, for an admin, makes the choice that follows. Null leaves it unmade.</summary>
+    public async Task<SessionClient> SignInWithPasskeyAsync(
+        Account account,
+        SoftwarePasskey passkey,
+        SessionMode? mode = null)
+    {
+        using var http = factory.CreateClient();
+        using var begun = await http.PostAsync("/sign-in/passkey/options", null);
+
+        var answer = passkey.SignIn((await begun.Content.ReadFromJsonAsync<PasskeyPrompt>())!);
+
+        using var response = await http.PostAsJsonAsync("/sign-in/passkey", answer);
+
+        response.EnsureSuccessStatusCode();
+
+        var client = SessionClient.FromSignIn(factory, response, account.Id);
+
+        if (mode is not null)
+        {
+            using var chosen = await client.PostAsync("/session/mode", new ChooseModeRequest(mode));
+
+            chosen.EnsureSuccessStatusCode();
+        }
+
+        return client;
+    }
+
+    /// <summary>A new admin account, set up and signed in the way its owner would.</summary>
+    public async Task<SessionClient> SignInNewAdminAsync(
+        AccountRole role = AccountRole.Admin,
+        SessionMode? mode = SessionMode.Admin)
+    {
+        var account = await CreateAsync(role);
+
+        return await SignInWithPasskeyAsync(account, await SetUpPasskeyAsync(account), mode);
     }
 }
