@@ -13,6 +13,8 @@ public static class AccessPolicies
 
     public const string ReasoningReader = nameof(ReasoningReader);
 
+    public const string OwnPasskeys = nameof(OwnPasskeys);
+
     public static void Configure(AuthorizationOptions options)
     {
         options.DefaultPolicy = Require(_ => true);
@@ -21,6 +23,7 @@ public static class AccessPolicies
         options.AddPolicy(Admin, Require(session => session.IsAdmin));
         options.AddPolicy(SuperAdmin, Require(session => session.IsSuperAdmin));
         options.AddPolicy(ReasoningReader, Require(session => session.CanReadReasoning));
+        options.AddPolicy(OwnPasskeys, Require(session => session.CanManagePasskeys));
     }
 
     private static AuthorizationPolicy Require(Func<CurrentSession, bool> rule) =>
