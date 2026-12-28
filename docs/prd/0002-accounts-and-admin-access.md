@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 0.3 |
+| Version | 0.4 |
 | Date | 2026-12-27 |
 | Author | Claude, requested by Keith Mendoza |
 | Owner | Keith Mendoza |
 | Status | Accepted |
-| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting), [0003](../adr/0003-frontend-framework-tooling-and-serving.md) (frontend framework, tooling and serving), [0005](../adr/0005-identity-and-sign-in.md) (identity and sign-in), [0006](../adr/0006-email-delivery.md) (email delivery); How deletion and the append-only audit log work is still to come |
+| Related ADRs | [0001](../adr/0001-database-and-data-model.md) (database and data model), [0002](../adr/0002-backend-language-framework-and-hosting.md) (backend and hosting), [0003](../adr/0003-frontend-framework-tooling-and-serving.md) (frontend framework, tooling and serving), [0005](../adr/0005-identity-and-sign-in.md) (identity and sign-in), [0006](../adr/0006-email-delivery.md) (email delivery), [0007](../adr/0007-account-deletion-and-audit-log.md) (account deletion and the audit log) |
 
 This feature PRD refines [PRD 0001](0001-product-vision.md) requirements 13, 14, 15, 17 and 19. Detail requirements keep 0001's numbers, so 13.1 is the first detail of 0001 requirement 13 and references to 0001 still resolve. Anything 0001 does not state is marked **(proposal)** until the owner accepts it. Build order: (1) Scenario run ([0004](0004-scenario-run.md)) and Grading and results ([0005](0005-grading-and-results.md)) are built first, together, as a thin vertical slice; (2) Accounts and admin access ([0002](0002-accounts-and-admin-access.md)), with 0005's prompt-version screens on its admin console; (3) Scenario authoring ([0003](0003-scenario-authoring.md)), including test-grade; (4) History and grade disputes ([0006](0006-history-and-grade-disputes.md)) and Reporting ([0007](0007-reporting.md)). This PRD is step 2; the step 1 slice is built. It replaces the slice's dev-only sign-in, and the admin console shell it adds is where 0005's screens for prompt versions (PV.1 to PV.3) and the banned phrase list (9.2) go.
 
@@ -142,3 +142,4 @@ Discount codes (0001 requirement 18), deferred with billing. Trainer and agency 
 | 0.1 | 2026-11-28 | Initial draft. |
 | 0.2 | 2026-11-29 | Build order changed: Scenario run and Grading and results first as a thin vertical slice; this PRD is now step 2 and replaces the slice's dev-only sign-in (13.7). |
 | 0.3 | 2026-12-27 | Accepted most proposals and settled the open questions on self sign-up (admins create accounts in the beta), deletion turnaround (10 business days), reports after deletion (anonymous figures, 14.5) and the reasoning-text permission: super-admins hold and grant it (15.3, 15.4), it also covers grading feedback (17.5), and each read needs a reason (17.4). Brought in line with 0004, 0005 and ADRs 0001 to 0003 as built: "no decision" Other text instead of explanations, what ending a session does to attempts, stored grading results in deletion, and the banned phrase list in the console. Added how the local stack and tests sign in (13.7), the account while a deletion is pending (14.6), account IDs in audit entries (19.5), and protection of the last super-admin (15.5). Linked ADR 0005 and added its rules: passwordless sign-in (13.4), passkeys (13.8, 13.9), session limits (13.10), admins choosing to work as an admin or a trainee (15.6) and `@holdfire.app` addresses for admins (15.7). Linked ADR 0006 and added emails when a deletion is requested (14.4) and completed (14.7). Set the status to Accepted. |
+| 0.4 | 2026-12-27 | Linked ADR 0007, which settles how deletion and the append-only audit log work. |
