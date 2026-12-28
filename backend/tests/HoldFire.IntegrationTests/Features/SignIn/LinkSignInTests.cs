@@ -87,4 +87,18 @@ public class LinkSignInTests
         Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await StatusOfUseAsync(LinkPurpose.Invitation, token), Is.EqualTo(HttpStatusCode.OK));
     }
+
+    [TestCase(LinkPurpose.Invitation)]
+    [TestCase(LinkPurpose.SignIn)]
+    public async Task ALinkWorksOnceEvenWhenUsedTwiceAtTheSameMoment(LinkPurpose purpose)
+    {
+        var account = await accounts.CreateAsync(setUp: purpose == LinkPurpose.SignIn);
+        var token = await accounts.IssueLinkAsync(account, purpose);
+        var together = await Task.WhenAll(
+            StatusOfUseAsync(purpose, token),
+            StatusOfUseAsync(purpose, token));
+
+        Assert.That(together, Is.EquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.Gone }));
+        Assert.That(await StatusOfUseAsync(purpose, token), Is.EqualTo(HttpStatusCode.Gone));
+    }
 }
