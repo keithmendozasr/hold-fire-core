@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using DotNet.Testcontainers.Containers;
 using HoldFire.Api.Data;
 using HoldFire.Api.Features.Accounts;
 using HoldFire.Api.Features.Admin;
@@ -40,6 +43,13 @@ public class DeletionTests
         admin.Dispose();
         factory.Dispose();
     }
+
+    private static Task<ExecResult> RepeatDeletionAsync(
+        Guid accountId,
+        [CallerFilePath] string testPath = "") =>
+        PostgresDatabase.RunScriptAsync(
+            Path.Combine(Path.GetDirectoryName(testPath)!, "../../../../tools/operator/repeat-deletion.sql"),
+            new Dictionary<string, string> { ["account_id"] = $"{accountId}" });
 
     private static async Task<HttpStatusCode> StatusOfAsync(Task<HttpResponseMessage> request)
     {
@@ -92,6 +102,28 @@ public class DeletionTests
         disclaimer.EnsureSuccessStatusCode();
 
         return trainee;
+    }
+
+    private async Task<List<DeletedUserAttempt>> FiguresAsync(IEnumerable<DeletedUserAttempt> except)
+    {
+        await using var database = PostgresDatabase.CreateContext();
+
+        var known = except.Select(figure => figure.Id).ToArray();
+
+        return await database.DeletedUserAttempts
+            .Where(figure => figure.SchedulingId == scheduling.Id && !known.Contains(figure.Id))
+            .ToListAsync();
+    }
+
+    /// <summary>Every column but the two random IDs, so a column added later is compared too.</summary>
+    private static string Comparable(DeletedUserAttempt figure)
+    {
+        var json = JsonSerializer.SerializeToNode(figure)!.AsObject();
+
+        json.Remove(nameof(DeletedUserAttempt.Id));
+        json.Remove(nameof(DeletedUserAttempt.PersonId));
+
+        return json.ToJsonString();
     }
 
     private Task<HttpStatusCode> DeleteAsync(Account account) => StatusOfAsync(admin.DeleteAsync($"/admin/accounts/{account.Id}"));
@@ -264,5 +296,51 @@ public class DeletionTests
 
         Assert.That((figure.GradingStatus, figure.Score), Is.EqualTo((GradingStatus.NotGraded, (int?)null)));
         Assert.That(await TablesHoldingAsync($"{attemptId}"), Is.Empty);
+    }
+
+    /// <summary>The accounts have no deletion request, as after restoring a backup older than the request.</summary>
+    [Test]
+    public async Task TheOperatorScriptKeepsTheSameFiguresAsTheApp()
+    {
+        var byApp = await accounts.CreateAsync();
+        var byScript = await accounts.CreateAsync();
+
+        foreach (var account in new[] { byApp, byScript })
+        {
+            using var trainee = await SignInAsync(account);
+
+            var run = new ScenarioRun(factory, scheduling);
+
+            await run.SubmitAsync(trainee);
+            await run.SubmitNoDecisionAsync(trainee, NoDecisionReason.Other, "Glare on the screen.");
+            await run.CallAsync(trainee, Decision.Shoot);
+        }
+
+        using (var trainee = await accounts.SignInWithLinkAsync(byApp))
+        {
+            await StatusOfAsync(trainee.PostAsync("/me/deletion-request"));
+        }
+
+        Assert.That(await DeleteAsync(byApp), Is.EqualTo(HttpStatusCode.OK));
+
+        var expected = await FiguresAsync([]);
+        var result = await RepeatDeletionAsync(byScript.Id);
+
+        Assert.That(result.ExitCode, Is.Zero, result.Stderr);
+
+        var actual = await FiguresAsync(expected);
+
+        Assert.That(actual.Select(figure => figure.PersonId).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(actual.Select(Comparable), Is.EquivalentTo(expected.Select(Comparable)));
+        Assert.That(await TablesHoldingAsync($"{byScript.Id}"), Is.EqualTo(new[] { "audit_entries" }));
+    }
+
+    [Test]
+    public async Task TheOperatorScriptSaysWhenTheAccountIsNotThere()
+    {
+        var result = await RepeatDeletionAsync(Guid.NewGuid());
+
+        Assert.That(result.ExitCode, Is.Not.Zero);
+        Assert.That(result.Stderr, Does.Contain("No account has the ID"));
     }
 }
