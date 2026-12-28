@@ -10,6 +10,10 @@ public class HoldFireDbContext(DbContextOptions<HoldFireDbContext> options) : Db
 
     public DbSet<AccountLink> AccountLinks => Set<AccountLink>();
 
+    public DbSet<Passkey> Passkeys => Set<Passkey>();
+
+    public DbSet<PasskeyChallenge> PasskeyChallenges => Set<PasskeyChallenge>();
+
     public DbSet<Scenario> Scenarios => Set<Scenario>();
 
     public DbSet<ScenarioVersion> ScenarioVersions => Set<ScenarioVersion>();
