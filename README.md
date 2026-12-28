@@ -4,11 +4,37 @@ Core of Hold Fire, a web-based app for training shoot/no-shoot decisions.
 
 ## Repository layout
 
-- `backend/`: the .NET backend: the API and the sweep job (`src/`), their tests (`tests/`), the solution and SDK settings, the Dockerfile for the backend images, and the development seed data (`tools/seed/`). Run `dotnet` commands from here.
+- `backend/`: the .NET backend: the API and the sweep job (`src/`), their tests (`tests/`), the solution and SDK settings, the Dockerfile for the backend images, the development seed data (`tools/seed/`), and the script that creates or recovers a super-admin (`tools/operator/`). Run `dotnet` commands from here.
 - `web/`: the trainee web app (React, built and served by its own nginx container, ADR 0003). Run `npm` commands from here.
 - `site/`: the public landing page, deployed on its own to GitHub Pages.
 - `docs/`: product requirements (`prd/`) and architecture decisions (`adr/`).
 - `docker-compose.yaml`: the whole local stack, with no cloud account needed. Start it from the repository root with `docker compose up --build`.
+
+## Signing in locally
+
+Open the app at <http://localhost:8081>. Every email it sends lands in a local inbox at <http://localhost:8025>, and none is delivered.
+
+- As a trainee, ask for a sign-in link for `dev-trainee@example.com`, then open the link from the inbox.
+- As a super-admin, run the script below. It prints a link that sets up a passkey in your own browser. The console then lets you invite anyone else.
+
+```sh
+docker compose exec -T postgres psql -U holdfire -d holdfire -v email=you@holdfire.app -v public_address=http://localhost:8081 < backend/tools/operator/super-admin.sql
+```
+
+The seeded `dev-admin@holdfire.app` is for the end-to-end test, which holds its passkey.
+
+## Settings a deployment needs
+
+Outside development, the API does not start without these. Names are given as environment variables.
+
+- `PublicSite__Address`: the web app's address, which emailed links point to. `PublicSite__PasskeyDomain`: the domain passkeys belong to. Passkeys stop working if the domain changes.
+- `Email__Provider` (`Graph` or `Smtp`), `Email__FromAddress` and `Email__SupportAddress`.
+- For Microsoft 365, `Email__Graph__TenantId`, `Email__Graph__ClientId` and `Email__Graph__ClientSecret`. For SMTP, `Email__Smtp__Host`, `Email__Smtp__UserName` and `Email__Smtp__Password`.
+- `ClientAddress__TrustedProxies__0` and up: the address ranges of the proxies in front of the API. Without them every user looks like one address and shares its request limits.
+
+The sweep (`docker compose run --rm sweep`) has to run on a schedule. It abandons attempts that were left, retries interrupted grading, and deletes sessions and links that are over.
+
+Each account deletion writes the account's ID to the API's log (event 2001). Keep those logs as long as the database backups, and delete those accounts again after restoring one ([ADR 0007](docs/adr/0007-account-deletion-and-audit-log.md)).
 
 ## Grading locally
 
