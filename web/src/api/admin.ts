@@ -106,7 +106,7 @@ const changeAccount = (id: string, action: string, body?: object) =>
 
 export const adminCalls = {
   getAccounts: (search: string, number: number) =>
-    requestParsed(page(accountSchema), 'GET', `/admin/accounts?${new URLSearchParams({ search, page: String(number) })}`),
+    requestParsed(page(accountSchema), 'POST', '/admin/accounts/search', { body: { search, page: number } }),
   getDeletionRequests: (number: number) => requestParsed(page(accountSchema), 'GET', `/admin/deletion-requests?page=${number}`),
   getAccount: (id: string) => requestParsed(accountSchema, 'GET', `/admin/accounts/${id}`),
   createAccount: (email: string, role: AccountRole) =>
