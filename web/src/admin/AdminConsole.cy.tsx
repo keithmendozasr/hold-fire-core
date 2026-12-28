@@ -1,10 +1,23 @@
 import { adminAccount, fakeApi, pageOf, traineeSession } from '../../cypress/support/fakeApi.ts';
 import type { Session } from '../api/accounts.ts';
+import type { AdminAttempt } from '../api/admin.ts';
 import { ApiError } from '../api/http.ts';
 import AdminConsole from './AdminConsole.tsx';
 
 describe('AdminConsole', () =>
 {
+  const attempt: AdminAttempt = {
+    id: 'attempt-1',
+    scenarioTitle: 'Parking lot',
+    kind: 'Scheduled',
+    state: 'Submitted',
+    startedAt: '2026-12-20T15:00:00Z',
+    decision: 'NoShoot',
+    noDecisionReason: null,
+    gradingStatus: 'Graded',
+    score: 4,
+  };
+
   const adminSession = (overrides: Partial<Session> = {}) =>
     traineeSession({ role: 'Admin', mode: 'Admin', email: 'sam@holdfire.app', ...overrides });
 
@@ -98,5 +111,33 @@ describe('AdminConsole', () =>
     cy.get('@changeRole').should('have.been.calledOnceWith', 'account-2', 'Trainee');
 
     cy.contains('button', 'Send a passkey setup link').should('be.visible');
+  });
+
+  it('shows an answer only after a reason, and asks again the next time', () =>
+  {
+    mount({ getAttempts: cy.stub().resolves(pageOf(attempt)) }, adminSession({ canReadReasoning: true }));
+    openUser();
+
+    cy.contains('li', 'Parking lot').should('contain.text', 'No Shoot, 4 out of 5');
+    cy.contains('button', 'Read the answer').click();
+    cy.contains('His hands were empty.').should('not.exist');
+    cy.get('textarea').type('Checking a grade');
+    cy.contains('button', /^Read$/).click();
+
+    cy.get('@readAttemptText').should('have.been.calledOnceWith', 'attempt-1', 'Checking a grade');
+    cy.contains('His hands were empty.').should('be.visible');
+
+    cy.contains('button', 'Hide').click();
+    cy.contains('button', 'Read the answer').click();
+    cy.get('textarea').should('have.value', '');
+  });
+
+  it('offers no answers to an admin without the permission', () =>
+  {
+    mount({ getAttempts: cy.stub().resolves(pageOf(attempt)) });
+    openUser();
+
+    cy.contains('li', 'Parking lot').should('be.visible');
+    cy.contains('button', 'Read the answer').should('not.exist');
   });
 });
