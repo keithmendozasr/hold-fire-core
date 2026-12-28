@@ -12,5 +12,15 @@ internal sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
             .WithMany()
             .HasForeignKey(s => s.AccountId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        session
+            .Property(s => s.Method)
+            .HasConversion<string>()
+            .HasMaxLength(32);
+
+        session
+            .Property(s => s.Mode)
+            .HasConversion<string>()
+            .HasMaxLength(32);
     }
 }
