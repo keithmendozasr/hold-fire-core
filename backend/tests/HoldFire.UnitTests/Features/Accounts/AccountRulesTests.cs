@@ -95,4 +95,37 @@ public class AccountRulesTests
         Assert.That(
             AccountRules.CheckRoleChange(Make(email: "someone@example.com"), AccountRole.Admin, 1),
             Is.EqualTo(AccountRefusal.AdminAddressRequired));
+
+    [TestCase(false, AccountStatus.Active, null)]
+    [TestCase(true, AccountStatus.Active, AccountRefusal.AlreadySetUp)]
+    [TestCase(false, AccountStatus.Disabled, AccountRefusal.AccountDisabled)]
+    public void AnInvitationGoesOnlyToAnActiveAccountThatIsNotSetUp(
+        bool setUp,
+        AccountStatus status,
+        AccountRefusal? expected) =>
+        Assert.That(AccountRules.CheckInvitation(Make(status: status, setUp: setUp)), Is.EqualTo(expected));
+
+    [TestCase(AccountRole.Admin, true, AccountStatus.Active, null)]
+    [TestCase(AccountRole.SuperAdmin, true, AccountStatus.Active, null)]
+    [TestCase(AccountRole.Trainee, true, AccountStatus.Active, AccountRefusal.NotAnAdmin)]
+    [TestCase(AccountRole.Admin, false, AccountStatus.Active, AccountRefusal.NotSetUp)]
+    [TestCase(AccountRole.Admin, true, AccountStatus.Disabled, AccountRefusal.AccountDisabled)]
+    public void APasskeySetupLinkGoesOnlyToAnActiveAdminWhoIsSetUp(
+        AccountRole role,
+        bool setUp,
+        AccountStatus status,
+        AccountRefusal? expected) =>
+        Assert.That(AccountRules.CheckPasskeySetup(Make(role, status, setUp: setUp)), Is.EqualTo(expected));
+
+    [TestCase(AccountRole.Admin, false, true, null)]
+    [TestCase(AccountRole.Admin, true, false, null)]
+    [TestCase(AccountRole.Admin, true, true, AccountRefusal.NothingToChange)]
+    [TestCase(AccountRole.Trainee, false, true, AccountRefusal.NotAnAdmin)]
+    [TestCase(AccountRole.SuperAdmin, false, true, AccountRefusal.NotAnAdmin)]
+    public void OnlyAnAdminsReasoningPermissionCanChange(
+        AccountRole role,
+        bool has,
+        bool granted,
+        AccountRefusal? expected) =>
+        Assert.That(AccountRules.CheckReasoningPermission(Make(role, canReadReasoning: has), granted), Is.EqualTo(expected));
 }
