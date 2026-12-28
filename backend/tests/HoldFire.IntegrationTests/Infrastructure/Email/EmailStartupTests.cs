@@ -30,4 +30,8 @@ public class EmailStartupTests
         string setting,
         string value) =>
         Assert.That(() => Start(environment, setting, value), Throws.TypeOf<OptionsValidationException>());
+
+    [Test]
+    public void TheLocalStackMaySendWithoutTls() =>
+        Assert.That(() => Start("Development", "Smtp:Security", "None"), Throws.Nothing);
 }
