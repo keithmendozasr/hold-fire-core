@@ -38,4 +38,12 @@ public class AccountEmailsTests
         Assert.That(message.Html, Does.Contain($"href=\"{Link.AbsoluteUri}\""));
         Assert.That(message.Subject, Does.Not.Contain("http"));
     }
+
+    [TestCaseSource(nameof(All))]
+    public void EveryMessageGivesTheSupportAddressAndLoadsNothingRemote(EmailMessage message)
+    {
+        Assert.That(message.Text, Does.Contain(Support));
+        Assert.That(message.Html, Does.Contain(Support));
+        Assert.That(message.Html, Does.Not.Contain("<img").And.Not.Contain("src=").And.Not.Contain("url("));
+    }
 }
