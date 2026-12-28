@@ -32,8 +32,20 @@ public static class ReadingReason
             return ReadingReasonRefusal.ReasonTooLong;
         }
 
-        return Mentions(text, trainee.Email) || Mentions(text, trainee.Name) ? ReadingReasonRefusal.ReasonNamesTrainee : null;
+        var namesTrainee = Mentions(text, trainee.Email) ||
+            Mentions(text, trainee.Name) ||
+            NamePartsOf(trainee).Any(part => Mentions(text, part));
+
+        return namesTrainee ? ReadingReasonRefusal.ReasonNamesTrainee : null;
     }
+
+    /// <summary>
+    /// A first or last name alone still names the trainee. A Latin initial does not, and would rule out "a" and "I".
+    /// </summary>
+    private static IEnumerable<string> NamePartsOf(Account trainee) =>
+        Regex.Split(trainee.Name ?? "", @"[\s\p{Pd}]+")
+            .Select(part => Regex.Replace(part, @"^\p{P}+|\p{P}+$", ""))
+            .Where(part => part is not ("" or [>= 'A' and <= 'Z' or >= 'a' and <= 'z']));
 
     /// <summary>Whole words only, or a trainee called Al would rule out "also".</summary>
     private static bool Mentions(
