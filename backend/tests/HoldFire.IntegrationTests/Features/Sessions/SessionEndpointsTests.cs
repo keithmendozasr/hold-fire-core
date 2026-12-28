@@ -62,8 +62,12 @@ public class SessionEndpointsTests
             HealthEndpoints.ReadyPath,
             "/dev/sign-in",
             "/invitations/accept",
+            "/passkey-setup",
+            "/passkey-setup/options",
             "/sign-in/link",
             "/sign-in/links",
+            "/sign-in/passkey",
+            "/sign-in/passkey/options",
         ];
 
         var anonymous = factory.Services
@@ -71,7 +75,7 @@ public class SessionEndpointsTests
             .Endpoints
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            .Select(endpoint => endpoint.RoutePattern.RawText);
+            .Select(endpoint => endpoint.RoutePattern.RawText!.TrimEnd('/'));
 
         Assert.That(anonymous, Is.EquivalentTo(open));
     }

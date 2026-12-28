@@ -72,7 +72,7 @@ public static class AccountLinks
     public static async Task<AccountLink?> FindUsableAsync(
         HoldFireDbContext database,
         string? token,
-        LinkPurpose purpose,
+        LinkPurpose[] purposes,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -85,7 +85,7 @@ public static class AccountLinks
 
         return await Usable(database, now)
             .AsNoTracking()
-            .SingleOrDefaultAsync(link => link.TokenHash == hash && link.Purpose == purpose, cancellationToken);
+            .SingleOrDefaultAsync(link => link.TokenHash == hash && purposes.Contains(link.Purpose), cancellationToken);
     }
 
     /// <summary>One conditional update, so of two uses at the same moment only one gets true.</summary>

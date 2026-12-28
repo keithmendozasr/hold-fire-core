@@ -12,6 +12,9 @@ public static class PublicSiteExtensions
             .Validate(
                 options => options.Origin is { } origin && (development || origin.Scheme == Uri.UriSchemeHttps),
                 "PublicSite:Address must be the web app's origin, with https outside the Development environment.")
+            .Validate(
+                options => options.PasskeyDomainFits,
+                "PublicSite:PasskeyDomain must be the host of PublicSite:Address or a parent of it.")
             .ValidateOnStart();
 
         return builder;

@@ -138,7 +138,7 @@ public static class SignInEndpoints
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
-        if (await AccountLinks.FindUsableAsync(database, token, purpose, now, cancellationToken) is not { } link)
+        if (await AccountLinks.FindUsableAsync(database, token, [purpose], now, cancellationToken) is not { } link)
         {
             return SignInProblems.LinkNotValid();
         }

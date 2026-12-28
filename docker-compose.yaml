@@ -61,6 +61,7 @@ services:
       <<: *grader
       ASPNETCORE_ENVIRONMENT: Development
       PublicSite__Address: ${HOLDFIRE_PUBLIC_ADDRESS:-http://localhost:8081}
+      PublicSite__PasskeyDomain: localhost
       # Docker gives its networks addresses from these ranges, and the web container is the proxy.
       ClientAddress__TrustedProxies__0: 172.16.0.0/12
       ClientAddress__TrustedProxies__1: 192.168.0.0/16
