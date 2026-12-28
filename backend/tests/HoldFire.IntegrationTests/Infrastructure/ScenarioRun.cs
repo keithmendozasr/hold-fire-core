@@ -19,9 +19,9 @@ public sealed class ScenarioRun(
         return await database.Attempts.SingleAsync(attempt => attempt.Id == attemptId);
     }
 
-    public async Task<TraineeClient> SignInAsync()
+    public async Task<SessionClient> SignInAsync()
     {
-        var trainee = await TraineeClient.SignInAsync(factory);
+        var trainee = await SessionClient.SignInAsync(factory);
 
         using var response = await trainee.PostAsync("/me/disclaimer");
 
@@ -32,7 +32,7 @@ public sealed class ScenarioRun(
 
     /// <summary>The call is made and the reasoning form is open.</summary>
     public async Task<Guid> CallAsync(
-        TraineeClient trainee,
+        SessionClient trainee,
         Decision decision)
     {
         var attemptId = await ShowImageAsync(trainee);
@@ -45,7 +45,7 @@ public sealed class ScenarioRun(
     }
 
     /// <summary>The time to call has run out and the reason picker is open.</summary>
-    public async Task<Guid> MissCallAsync(TraineeClient trainee)
+    public async Task<Guid> MissCallAsync(SessionClient trainee)
     {
         var attemptId = await ShowImageAsync(trainee);
 
@@ -55,7 +55,7 @@ public sealed class ScenarioRun(
     }
 
     public async Task<Guid> SubmitAsync(
-        TraineeClient trainee,
+        SessionClient trainee,
         Decision decision = Decision.NoShoot,
         string reasoning = Reasoning)
     {
@@ -69,7 +69,7 @@ public sealed class ScenarioRun(
     }
 
     public async Task<Guid> SubmitNoDecisionAsync(
-        TraineeClient trainee,
+        SessionClient trainee,
         NoDecisionReason reason,
         string? otherText = null)
     {
@@ -82,12 +82,12 @@ public sealed class ScenarioRun(
         return attemptId;
     }
 
-    private async Task<Guid> ShowImageAsync(TraineeClient trainee)
+    private async Task<Guid> ShowImageAsync(SessionClient trainee)
     {
         using var start = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
-        var started = (await start.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        var started = (await start.Content.ReadFromJsonAsync<StartedAttempt>(SessionClient.Json))!;
         using var ready = await trainee.PostAsync($"/attempts/{started.Id}/ready");
-        var image = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!;
+        var image = (await ready.Content.ReadFromJsonAsync<ReadyResponse>(SessionClient.Json))!;
         using var shown = await trainee.GetAsync(image.ImageUrl);
 
         shown.EnsureSuccessStatusCode();

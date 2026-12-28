@@ -25,13 +25,7 @@ public static class SessionValidator
             return;
         }
 
-        httpContext.Features.Set(new CurrentSession(
-            session.Id,
-            session.AccountId,
-            session.Account.Role,
-            session.Account.CanReadReasoning,
-            session.Method,
-            session.Mode));
+        httpContext.Features.Set(CurrentSession.From(session));
     }
 
     private static async Task<Session?> FindLiveAsync(CookieValidatePrincipalContext context)

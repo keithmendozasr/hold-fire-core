@@ -8,10 +8,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace HoldFire.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// A trainee signed in through the dev-only sign-in. It keeps its session cookie itself and ignores later
-/// Set-Cookie headers, so it goes on sending the cookie after sign-out, as a replayed copy would.
+/// A signed-in user. It keeps its session cookie itself and ignores later Set-Cookie headers, so it goes on sending the
+/// cookie after sign-out, as a replayed copy would.
 /// </summary>
-public sealed class TraineeClient : IDisposable
+public sealed class SessionClient : IDisposable
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -20,31 +20,46 @@ public sealed class TraineeClient : IDisposable
 
     private readonly HttpClient http;
 
-    private string cookie = "";
+    private readonly string cookie;
 
-    private TraineeClient(HttpClient http) => this.http = http;
+    private SessionClient(
+        HttpClient http,
+        string cookie,
+        Guid accountId)
+    {
+        this.http = http;
+        this.cookie = cookie;
+        AccountId = accountId;
+    }
 
-    public Guid AccountId { get; private set; }
+    public Guid AccountId { get; }
 
-    public static async Task<TraineeClient> SignInAsync(
+    /// <summary>The dev-only sign-in.</summary>
+    public static async Task<SessionClient> SignInAsync(
         HoldFireApiFactory factory,
         Guid? accountId = null)
     {
-        var client = new TraineeClient(factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false }));
-
-        using var response = await client.http.PostAsJsonAsync("/dev/sign-in", new DevSignInRequest(accountId));
+        using var http = CreateHttpClient(factory);
+        using var response = await http.PostAsJsonAsync("/dev/sign-in", new DevSignInRequest(accountId));
 
         response.EnsureSuccessStatusCode();
 
-        var cookiePrefix = $"{AuthenticationExtensions.CookieName}=";
+        return FromSignIn(factory, response, (await response.Content.ReadFromJsonAsync<DevSignInResponse>())!.AccountId);
+    }
 
-        client.cookie = response.Headers
+    /// <summary>Carries on with the session that a sign-in response started.</summary>
+    public static SessionClient FromSignIn(
+        HoldFireApiFactory factory,
+        HttpResponseMessage response,
+        Guid accountId)
+    {
+        var cookiePrefix = $"{AuthenticationExtensions.CookieName}=";
+        var cookie = response.Headers
             .GetValues("Set-Cookie")
             .Single(header => header.StartsWith(cookiePrefix, StringComparison.Ordinal))
             .Split(';')[0];
-        client.AccountId = (await response.Content.ReadFromJsonAsync<DevSignInResponse>())!.AccountId;
 
-        return client;
+        return new SessionClient(CreateHttpClient(factory), cookie, accountId);
     }
 
     public Task<HttpResponseMessage> GetAsync(string path) => SendAsync(new HttpRequestMessage(HttpMethod.Get, path));
@@ -58,6 +73,9 @@ public sealed class TraineeClient : IDisposable
             cancellationToken);
 
     public void Dispose() => http.Dispose();
+
+    private static HttpClient CreateHttpClient(HoldFireApiFactory factory) =>
+        factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
     private Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,

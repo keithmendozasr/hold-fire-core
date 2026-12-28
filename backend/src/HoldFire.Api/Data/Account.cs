@@ -23,6 +23,9 @@ public class Account
     /// <summary>When the invitation was used; null while the account is only invited.</summary>
     public DateTimeOffset? SetUpAt { get; set; }
 
+    /// <summary>When someone last asked for a sign-in link for this admin and was sent to their passkey instead (ADR 0005).</summary>
+    public DateTimeOffset? PasskeyReminderSentAt { get; set; }
+
     /// <summary>When the trainee acknowledged the training-aid disclaimer (PRD 0004 UF1.1); null until they have.</summary>
     public DateTimeOffset? DisclaimerAcknowledgedAt { get; set; }
 }

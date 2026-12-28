@@ -14,7 +14,21 @@ public sealed record SessionView(
     string? Email,
     AccountRole Role,
     SessionMode? Mode,
-    bool CanReadReasoning);
+    bool CanReadReasoning)
+{
+    public static SessionView From(Session session)
+    {
+        var current = CurrentSession.From(session);
+
+        return new SessionView(
+            current.AccountId,
+            session.Account.Name,
+            session.Account.Email,
+            current.Role,
+            current.Mode,
+            current.CanReadReasoning);
+    }
+}
 
 /// <summary>Open to every live session, whatever it is for.</summary>
 public static class SessionEndpoints
@@ -36,19 +50,13 @@ public static class SessionEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var session = httpContext.GetCurrentSession();
-        var account = await database.Accounts
-            .Where(a => a.Id == session.AccountId)
-            .Select(a => new { a.Name, a.Email })
-            .SingleAsync(cancellationToken);
+        var sessionId = httpContext.GetCurrentSession().SessionId;
+        var session = await database.Sessions
+            .AsNoTracking()
+            .Include(s => s.Account)
+            .SingleAsync(s => s.Id == sessionId, cancellationToken);
 
-        return TypedResults.Ok(new SessionView(
-            session.AccountId,
-            account.Name,
-            account.Email,
-            session.Role,
-            session.Mode,
-            session.CanReadReasoning));
+        return TypedResults.Ok(SessionView.From(session));
     }
 
     private static async Task<NoContent> SignOutAsync(

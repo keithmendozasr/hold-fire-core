@@ -30,9 +30,9 @@ public class AttemptImageEndpointsTests
     [OneTimeTearDown]
     public void StopApi() => factory.Dispose();
 
-    private async Task<TraineeClient> AcknowledgedTraineeAsync()
+    private async Task<SessionClient> AcknowledgedTraineeAsync()
     {
-        var trainee = await TraineeClient.SignInAsync(factory);
+        var trainee = await SessionClient.SignInAsync(factory);
 
         using var response = await trainee.PostAsync("/me/disclaimer");
 
@@ -41,16 +41,16 @@ public class AttemptImageEndpointsTests
         return trainee;
     }
 
-    private async Task<Guid> StartAsync(TraineeClient trainee)
+    private async Task<Guid> StartAsync(SessionClient trainee)
     {
         using var response = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
 
         response.EnsureSuccessStatusCode();
 
-        return (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!.Id;
+        return (await response.Content.ReadFromJsonAsync<StartedAttempt>(SessionClient.Json))!.Id;
     }
 
-    private async Task<(Guid AttemptId, string ImageUrl)> ReadyAsync(TraineeClient trainee)
+    private async Task<(Guid AttemptId, string ImageUrl)> ReadyAsync(SessionClient trainee)
     {
         var attemptId = await StartAsync(trainee);
 
@@ -58,7 +58,7 @@ public class AttemptImageEndpointsTests
 
         response.EnsureSuccessStatusCode();
 
-        return (attemptId, (await response.Content.ReadFromJsonAsync<ReadyResponse>(TraineeClient.Json))!.ImageUrl);
+        return (attemptId, (await response.Content.ReadFromJsonAsync<ReadyResponse>(SessionClient.Json))!.ImageUrl);
     }
 
     private static async Task<Attempt> StoredAsync(Guid attemptId)

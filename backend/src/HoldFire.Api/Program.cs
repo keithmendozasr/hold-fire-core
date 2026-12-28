@@ -8,11 +8,14 @@ using HoldFire.Api.Features.Grading;
 using HoldFire.Api.Features.Health;
 using HoldFire.Api.Features.Library;
 using HoldFire.Api.Features.Sessions;
+using HoldFire.Api.Features.SignIn;
 using HoldFire.Api.Infrastructure.Authentication;
+using HoldFire.Api.Infrastructure.ClientAddress;
 using HoldFire.Api.Infrastructure.DataProtection;
 using HoldFire.Api.Infrastructure.Email;
 using HoldFire.Api.Infrastructure.Media;
 using HoldFire.Api.Infrastructure.Observability;
+using HoldFire.Api.Infrastructure.PublicSite;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,7 +26,11 @@ builder.AddHoldFireSessionAuthentication();
 builder.AddHoldFireMedia();
 builder.AddHoldFireGrading();
 builder.AddHoldFireEmail();
+builder.AddHoldFirePublicSite();
+builder.AddHoldFireClientAddressLimits();
 builder.Services.AddSingleton<AccountEmails>();
+builder.Services.AddSingleton<LinkAddresses>();
+builder.Services.AddScoped<LinkRequestHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
@@ -31,12 +38,15 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
 app.MapDevSignInEndpoints(app.Environment);
 app.MapSessionEndpoints();
+app.MapSignInEndpoints();
 app.MapDisclaimerEndpoints();
 app.MapAttemptEndpoints();
 app.MapAttemptImageEndpoints();

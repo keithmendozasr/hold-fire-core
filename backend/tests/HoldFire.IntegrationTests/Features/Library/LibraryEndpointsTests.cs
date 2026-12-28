@@ -40,9 +40,9 @@ public class LibraryEndpointsTests
     [OneTimeTearDown]
     public void StopApi() => factory.Dispose();
 
-    private async Task<TraineeClient> AcknowledgedTraineeAsync()
+    private async Task<SessionClient> AcknowledgedTraineeAsync()
     {
-        var trainee = await TraineeClient.SignInAsync(factory);
+        var trainee = await SessionClient.SignInAsync(factory);
 
         using var response = await trainee.PostAsync("/me/disclaimer");
 
@@ -51,13 +51,13 @@ public class LibraryEndpointsTests
         return trainee;
     }
 
-    private static async Task<TraineeLibrary> LibraryAsync(TraineeClient trainee)
+    private static async Task<TraineeLibrary> LibraryAsync(SessionClient trainee)
     {
         using var response = await trainee.GetAsync("/library");
 
         response.EnsureSuccessStatusCode();
 
-        return (await response.Content.ReadFromJsonAsync<TraineeLibrary>(TraineeClient.Json))!;
+        return (await response.Content.ReadFromJsonAsync<TraineeLibrary>(SessionClient.Json))!;
     }
 
     private static LibraryScenario? Listed(
@@ -102,7 +102,7 @@ public class LibraryEndpointsTests
         using var trainee = await AcknowledgedTraineeAsync();
 
         using var response = await trainee.PostAsync($"/schedulings/{older.Id}/attempts");
-        var problem = (await response.Content.ReadFromJsonAsync<ProblemDetails>(TraineeClient.Json))!;
+        var problem = (await response.Content.ReadFromJsonAsync<ProblemDetails>(SessionClient.Json))!;
 
         Assert.That((await LibraryAsync(trainee)).ReplaysOpen, Is.False);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -117,7 +117,7 @@ public class LibraryEndpointsTests
         await TestScenarios.AddAttemptAsync(trainee.AccountId, current, AttemptState.Submitted);
 
         using var response = await trainee.PostAsync($"/schedulings/{older.Id}/attempts");
-        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(SessionClient.Json))!;
         await using var database = PostgresDatabase.CreateContext();
 
         Assert.That((await LibraryAsync(trainee)).ReplaysOpen, Is.True);
@@ -131,7 +131,7 @@ public class LibraryEndpointsTests
         using var trainee = await AcknowledgedTraineeAsync();
 
         using var response = await trainee.PostAsync($"/schedulings/{current.Id}/attempts");
-        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        var started = (await response.Content.ReadFromJsonAsync<StartedAttempt>(SessionClient.Json))!;
         await using var database = PostgresDatabase.CreateContext();
 
         Assert.That((await database.Attempts.SingleAsync(a => a.Id == started.Id)).Kind, Is.EqualTo(AttemptKind.Scheduled));

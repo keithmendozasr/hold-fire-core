@@ -31,7 +31,7 @@ public class SessionEndpointsTests
     [OneTimeTearDown]
     public void StopApi() => factory.Dispose();
 
-    private static async Task<HttpStatusCode> UseAsync(TraineeClient client)
+    private static async Task<HttpStatusCode> UseAsync(SessionClient client)
     {
         using var response = await client.GetAsync("/session");
 
@@ -40,7 +40,7 @@ public class SessionEndpointsTests
 
     /// <summary>Uses the session often enough that only its maximum length can end it.</summary>
     private async Task KeepUsingAsync(
-        TraineeClient client,
+        SessionClient client,
         TimeSpan duration)
     {
         var step = TimeSpan.FromMinutes(30);
@@ -61,6 +61,9 @@ public class SessionEndpointsTests
             HealthEndpoints.LivePath,
             HealthEndpoints.ReadyPath,
             "/dev/sign-in",
+            "/invitations/accept",
+            "/sign-in/link",
+            "/sign-in/links",
         ];
 
         var anonymous = factory.Services
@@ -85,7 +88,7 @@ public class SessionEndpointsTests
     [Test]
     public async Task ATraineeSessionEndsAfterSixHoursWithoutUse()
     {
-        using var trainee = await TraineeClient.SignInAsync(factory);
+        using var trainee = await SessionClient.SignInAsync(factory);
 
         factory.Clock.Advance(SessionRules.TraineeIdleLimit - TimeSpan.FromSeconds(1));
 
@@ -105,7 +108,7 @@ public class SessionEndpointsTests
         factory.Clock.Advance(TimeSpan.FromMinutes(29));
 
         using var start = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
-        var attempt = (await start.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+        var attempt = (await start.Content.ReadFromJsonAsync<StartedAttempt>(SessionClient.Json))!;
 
         factory.Clock.Advance(TimeSpan.FromMinutes(1));
 

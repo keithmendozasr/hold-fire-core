@@ -1,6 +1,7 @@
 using HoldFire.Api.Data;
 using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.Media;
+using HoldFire.Api.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -59,7 +60,7 @@ public static class AttemptImageEndpoints
             {
                 var grant = await database.ImageGrants.SingleOrDefaultAsync(g => g.AttemptId == attempt.Id, token);
 
-                if (grant is not { UsedAt: null } || !ImageTokens.Matches(t, grant.TokenHash))
+                if (grant is not { UsedAt: null } || !SecretTokens.Matches(t, grant.TokenHash))
                 {
                     AttemptRules.Evaluate(attempt, now);
 
