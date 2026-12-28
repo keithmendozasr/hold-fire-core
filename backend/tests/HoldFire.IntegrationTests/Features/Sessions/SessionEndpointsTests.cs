@@ -51,4 +51,33 @@ public class SessionEndpointsTests
             Assert.That(await UseAsync(client), Is.EqualTo(HttpStatusCode.OK));
         }
     }
+
+    [Test]
+    public void OnlyTheListedEndpointsAreOpenToAnyone()
+    {
+        string[] open =
+        [
+            HealthEndpoints.LivePath,
+            HealthEndpoints.ReadyPath,
+            "/dev/sign-in",
+        ];
+
+        var anonymous = factory.Services
+            .GetRequiredService<EndpointDataSource>()
+            .Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(endpoint => endpoint.RoutePattern.RawText);
+
+        Assert.That(anonymous, Is.EquivalentTo(open));
+    }
+
+    [Test]
+    public async Task AnEndpointThatNamesNoPolicyStillNeedsASession()
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/session");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
 }
