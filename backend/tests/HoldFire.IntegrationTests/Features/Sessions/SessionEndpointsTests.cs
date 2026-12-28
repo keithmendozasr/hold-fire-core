@@ -80,4 +80,18 @@ public class SessionEndpointsTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
+
+    [Test]
+    public async Task ATraineeSessionEndsAfterSixHoursWithoutUse()
+    {
+        using var trainee = await TraineeClient.SignInAsync(factory);
+
+        factory.Clock.Advance(SessionRules.TraineeIdleLimit - TimeSpan.FromSeconds(1));
+
+        Assert.That(await UseAsync(trainee), Is.EqualTo(HttpStatusCode.OK));
+
+        factory.Clock.Advance(SessionRules.TraineeIdleLimit);
+
+        Assert.That(await UseAsync(trainee), Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
 }
