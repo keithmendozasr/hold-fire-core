@@ -81,4 +81,63 @@ public class AuditLogTests
             AuditAction.ReasoningPermissionGranted,
             AccountRole.Admin);
     }
+
+    [TestCaseSource(nameof(EachAccountAction))]
+    public async Task AnAccountActionLeavesOneEntry(
+        string path,
+        object? body,
+        AccountRole role,
+        AccountStatus status,
+        bool setUp,
+        AuditAction expected,
+        AccountRole? recordedRole)
+    {
+        var account = await accounts.CreateAsync(role, setUp, status);
+
+        using var done = await superAdmin.PostAsync($"/admin/accounts/{account.Id}/{path}", body);
+
+        var entry = (await EntriesAboutAsync(account.Id)).Single();
+
+        Assert.That(done.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(
+            (entry.ActorAccountId, entry.Action, entry.TargetKind, entry.At, entry.Role, entry.Reason),
+            Is.EqualTo((superAdmin.AccountId, expected, AuditTargetKind.Account, factory.Clock.GetUtcNow(), recordedRole, (string?)null)));
+    }
+
+    [Test]
+    public async Task CreatingAnAccountLeavesOneEntry()
+    {
+        using var response = await superAdmin.PostAsync(
+            "/admin/accounts",
+            new CreateAccountRequest($"new-{Guid.NewGuid():N}@holdfire.app", AccountRole.Admin));
+
+        var created = (await response.Content.ReadFromJsonAsync<AccountChangeView>(SessionClient.Json))!;
+        var entry = (await EntriesAboutAsync(created.Account.Id)).Single();
+
+        Assert.That((entry.Action, entry.Role), Is.EqualTo((AuditAction.AccountCreated, AccountRole.Admin)));
+    }
+
+    [Test]
+    public async Task TakingThePermissionAwayLeavesItsOwnEntry()
+    {
+        var account = await accounts.CreateAsync(AccountRole.Admin);
+
+        using var granted = await superAdmin.PostAsync($"/admin/accounts/{account.Id}/reasoning-permission", new ReasoningPermissionRequest(true));
+        using var removed = await superAdmin.PostAsync($"/admin/accounts/{account.Id}/reasoning-permission", new ReasoningPermissionRequest(false));
+
+        Assert.That(
+            (await EntriesAboutAsync(account.Id)).Select(entry => entry.Action),
+            Is.EquivalentTo(new[] { AuditAction.ReasoningPermissionGranted, AuditAction.ReasoningPermissionRemoved }));
+    }
+
+    [Test]
+    public async Task ARefusedActionLeavesNone()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var refused = await superAdmin.PostAsync($"/admin/accounts/{account.Id}/enable");
+
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await EntriesAboutAsync(account.Id), Is.Empty);
+    }
 }
