@@ -49,4 +49,33 @@ public class LinkRequestTests
             response.Headers.ToString() + response.Content.Headers,
             Stopwatch.GetElapsedTime(started));
     }
+
+    [Test]
+    public async Task ATraineeIsSentALinkThatSignsThemIn()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var asked = await AskAsync($" {account.Email!.ToUpperInvariant()} ");
+
+        var message = factory.Email.To(account.Email).Single();
+
+        using var response = await anyone.PostAsJsonAsync("/sign-in/link", new LinkSignInRequest(factory.Email.LastTokenTo(account.Email)));
+
+        Assert.That(message.Kind, Is.EqualTo(EmailKind.SignInLink));
+        Assert.That(message.Text, Does.Contain("https://app.holdfire.app/sign-in#"));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task ATraineeWhoseInvitationExpiredIsSentANewOne()
+    {
+        var account = await accounts.CreateAsync(setUp: false);
+
+        using var asked = await AskAsync(account.Email);
+
+        var message = factory.Email.To(account.Email!).Single();
+
+        Assert.That(message.Kind, Is.EqualTo(EmailKind.Invitation));
+        Assert.That(message.Text, Does.Contain("https://app.holdfire.app/invitation#"));
+    }
 }
