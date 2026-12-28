@@ -48,4 +48,26 @@ public class GraphEmailSenderTests
     }
 
     private Task SendAsync() => sender.SendAsync(Message, CancellationToken.None);
+
+    [Test]
+    public async Task AMessageIsSentAsTheNoReplyMailboxAndNotKeptInSentItems()
+    {
+        server.Enqueue(HttpStatusCode.OK, TokenReply);
+        server.Enqueue(HttpStatusCode.Accepted);
+
+        await SendAsync();
+
+        var (uri, authorization, body) = server.Requests[1];
+        using var sent = JsonDocument.Parse(body);
+        var message = sent.RootElement.GetProperty("message");
+
+        Assert.That(uri.AbsoluteUri, Is.EqualTo("https://graph.microsoft.com/v1.0/users/no-reply%40holdfire.app/sendMail"));
+        Assert.That(authorization, Is.EqualTo("Bearer token-1"));
+        Assert.That(sent.RootElement.GetProperty("saveToSentItems").GetBoolean(), Is.False);
+        Assert.That(message.GetProperty("subject").GetString(), Is.EqualTo(Message.Subject));
+        Assert.That(message.GetProperty("body").GetProperty("content").GetString(), Is.EqualTo(Message.Html));
+        Assert.That(
+            message.GetProperty("toRecipients")[0].GetProperty("emailAddress").GetProperty("address").GetString(),
+            Is.EqualTo(Message.To));
+    }
 }
