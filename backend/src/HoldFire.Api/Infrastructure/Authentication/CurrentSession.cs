@@ -26,8 +26,11 @@ public sealed record CurrentSession(
 
     public bool CanReadReasoning => IsSuperAdmin || (IsAdmin && ReasoningGranted);
 
+    /// <summary>A trainee, and not an admin who chose to train.</summary>
+    public bool IsTraineeAccount => IsTrainee && Role == AccountRole.Trainee;
+
     /// <summary>An admin account's passkeys open admin access, so a trainee session on one cannot touch them.</summary>
-    public bool CanManagePasskeys => IsAdmin || (IsTrainee && Role == AccountRole.Trainee);
+    public bool CanManagePasskeys => IsAdmin || IsTraineeAccount;
 
     public static CurrentSession From(Session session) =>
         new(

@@ -77,7 +77,7 @@ public sealed class AccountEmails(IOptions<EmailOptions> options)
             EmailKind.AccountDeleted,
             to,
             "Your Hold Fire account",
-            ["Your account has been deleted, as you asked. We no longer keep this email address, so this is the last email you will get from us."]);
+            ["Your account has been deleted. We no longer keep this email address, so this is the last email you will get from us."]);
 
     private EmailMessage Compose(
         EmailKind kind,
