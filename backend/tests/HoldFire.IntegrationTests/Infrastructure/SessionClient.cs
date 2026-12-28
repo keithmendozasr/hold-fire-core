@@ -74,6 +74,14 @@ public sealed class SessionClient : IDisposable
 
     public Task<HttpResponseMessage> DeleteAsync(string path) => SendAsync(new HttpRequestMessage(HttpMethod.Delete, path));
 
+    /// <summary>A POST has an empty JSON body, for tests that only ask whether the call is let in.</summary>
+    public Task<HttpResponseMessage> SendAsync(
+        HttpMethod method,
+        string path) =>
+        method == HttpMethod.Post
+            ? PostAsync(path, new { })
+            : SendAsync(new HttpRequestMessage(method, path));
+
     public void Dispose() => http.Dispose();
 
     private static HttpClient CreateHttpClient(HoldFireApiFactory factory) =>
