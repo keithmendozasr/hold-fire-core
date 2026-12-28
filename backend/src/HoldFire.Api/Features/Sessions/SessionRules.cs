@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using HoldFire.Api.Data;
 
 namespace HoldFire.Api.Features.Sessions;
@@ -25,5 +26,20 @@ public static class SessionRules
             : (AdminIdleLimit, AdminMaxLength);
 
         return session.LastUsedAt + idleLimit <= now || session.CreatedAt + maxLength <= now;
+    }
+
+    /// <summary>Ended or expired: <see cref="IsExpired"/> in a form the database can run.</summary>
+    public static Expression<Func<Session, bool>> IsOver(DateTimeOffset now)
+    {
+        var traineeIdleSince = now - TraineeIdleLimit;
+        var traineeCreated = now - TraineeMaxLength;
+        var adminIdleSince = now - AdminIdleLimit;
+        var adminCreated = now - AdminMaxLength;
+
+        return session =>
+            session.EndedAt != null ||
+            (session.Mode == SessionMode.Trainee
+                ? session.LastUsedAt <= traineeIdleSince || session.CreatedAt <= traineeCreated
+                : session.LastUsedAt <= adminIdleSince || session.CreatedAt <= adminCreated);
     }
 }
