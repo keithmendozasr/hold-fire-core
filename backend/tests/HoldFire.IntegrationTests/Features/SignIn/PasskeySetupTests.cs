@@ -84,4 +84,44 @@ public class PasskeySetupTests
         Assert.That(selection.GetProperty("userVerification").GetString(), Is.EqualTo("required"));
         Assert.That(selection.GetProperty("residentKey").GetString(), Is.EqualTo("required"));
     }
+
+    [Test]
+    public async Task ARefusedPasskeyLeavesTheLinkUsableAndAnAcceptedOneUsesItUp()
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin);
+        var token = await accounts.IssueLinkAsync(admin, LinkPurpose.PasskeySetup);
+        var elsewhere = new SoftwarePasskey { Origin = "https://holdfire.app.example.com" };
+
+        using var refused = await RegisterAsync(token, elsewhere.Register(await BeginAsync(token)));
+
+        var first = await BeginAsync(token);
+        var second = await BeginAsync(token);
+
+        using var accepted = await RegisterAsync(token, new SoftwarePasskey().Register(first));
+        using var again = await RegisterAsync(token, new SoftwarePasskey().Register(second));
+
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(accepted.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.Gone));
+        Assert.That(await PasskeysOfAsync(admin), Is.EqualTo(1));
+    }
+
+    [TestCase(LinkPurpose.Invitation)]
+    [TestCase(LinkPurpose.PasskeySetup)]
+    public async Task AnAdminsLinkStopsWorkingAfterThirtyMinutes(LinkPurpose purpose)
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin, setUp: purpose == LinkPurpose.PasskeySetup);
+        var token = await accounts.IssueLinkAsync(admin, purpose);
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromSeconds(1));
+
+        var prompt = await BeginAsync(token);
+
+        factory.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        using var response = await RegisterAsync(token, new SoftwarePasskey().Register(prompt));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Gone));
+        Assert.That(await PasskeysOfAsync(admin), Is.Zero);
+    }
 }
