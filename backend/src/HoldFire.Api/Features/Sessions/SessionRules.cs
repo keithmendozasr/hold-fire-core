@@ -28,8 +28,8 @@ public static class SessionRules
         return session.LastUsedAt + idleLimit <= now || session.CreatedAt + maxLength <= now;
     }
 
-    /// <summary>Ended or expired: <see cref="IsExpired"/> in a form the database can run.</summary>
-    public static Expression<Func<Session, bool>> IsOver(DateTimeOffset now)
+    /// <summary>The sessions nobody has ended although <see cref="IsExpired"/> holds, in a form the database can run.</summary>
+    public static Expression<Func<Session, bool>> IsExpiredUnnoticed(DateTimeOffset now)
     {
         var traineeIdleSince = now - TraineeIdleLimit;
         var traineeCreated = now - TraineeMaxLength;
@@ -37,7 +37,7 @@ public static class SessionRules
         var adminCreated = now - AdminMaxLength;
 
         return session =>
-            session.EndedAt != null ||
+            session.EndedAt == null &&
             (session.Mode == SessionMode.Trainee
                 ? session.LastUsedAt <= traineeIdleSince || session.CreatedAt <= traineeCreated
                 : session.LastUsedAt <= adminIdleSince || session.CreatedAt <= adminCreated);

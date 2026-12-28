@@ -10,16 +10,31 @@ public sealed record SignInSweepResult(
     int Links,
     int Challenges);
 
-/// <summary>Deletes sessions, links and passkey challenges that can no longer be used (ADR 0005).</summary>
+/// <summary>
+/// Deletes sessions, links and passkey challenges that can no longer be used (ADR 0005). A session that passed a limit
+/// unnoticed is ended first, since deleting it alone would leave its attempts running.
+/// </summary>
 public static class SignInSweep
 {
     public static async Task<SignInSweepResult> RunAsync(
         HoldFireDbContext database,
         DateTimeOffset now,
-        CancellationToken cancellationToken) =>
-        new(
+        CancellationToken cancellationToken)
+    {
+        var expired = await database.Sessions
+            .Where(SessionRules.IsExpiredUnnoticed(now))
+            .Select(session => session.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var sessionId in expired)
+        {
+            await SessionEnder.EndSessionAsync(database, sessionId, now, cancellationToken);
+            database.ChangeTracker.Clear();
+        }
+
+        return new SignInSweepResult(
             await database.Sessions
-                .Where(SessionRules.IsOver(now))
+                .Where(session => session.EndedAt != null)
                 .ExecuteDeleteAsync(cancellationToken),
             await database.AccountLinks
                 .Where(AccountLinks.IsSpent(now))
@@ -27,4 +42,5 @@ public static class SignInSweep
             await database.PasskeyChallenges
                 .Where(challenge => challenge.ExpiresAt <= now)
                 .ExecuteDeleteAsync(cancellationToken));
+    }
 }
