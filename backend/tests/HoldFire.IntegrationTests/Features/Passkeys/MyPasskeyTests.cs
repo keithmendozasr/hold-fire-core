@@ -58,4 +58,26 @@ public class MyPasskeyTests
 
         return response.StatusCode;
     }
+
+    [Test]
+    public async Task ATraineeAddsAPasskeySignsInWithItAndRemovesIt()
+    {
+        var account = await accounts.CreateAsync();
+        var passkey = new SoftwarePasskey();
+
+        using var byLink = await accounts.SignInWithLinkAsync(account);
+
+        Assert.That(await AddAsync(byLink, passkey), Is.EqualTo(HttpStatusCode.NoContent));
+
+        using var byPasskey = await accounts.SignInWithPasskeyAsync(account, passkey);
+        using var library = await byPasskey.GetAsync("/library");
+
+        Assert.That(library.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var listed = (await ListAsync(byPasskey)).Single();
+
+        Assert.That(listed.LastUsedAt, Is.EqualTo(factory.Clock.GetUtcNow()));
+        Assert.That(await RemoveAsync(byPasskey, listed.Id), Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(await ListAsync(byPasskey), Is.Empty);
+    }
 }
