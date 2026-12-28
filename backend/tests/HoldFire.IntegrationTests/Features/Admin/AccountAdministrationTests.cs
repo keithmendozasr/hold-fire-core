@@ -131,33 +131,47 @@ public class AccountAdministrationTests
     }
 
     [Test]
-    public async Task DisablingEndsSessionsForGoodAndKeepsSubmittedAttempts()
+    public async Task DisablingEndsSessionsForGoodAndStillGradesASubmittedAttempt()
     {
         var account = await accounts.CreateAsync();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<GraderReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        factory.Grader.Enqueue(_ =>
+        {
+            asked.SetResult();
+
+            return answer.Task;
+        });
 
         using var admin = await accounts.SignInNewAdminAsync();
-        using var submitting = await accounts.SignInWithLinkAsync(account);
-        using var disclaimer = await submitting.PostAsync("/me/disclaimer");
+        using var trainee = await accounts.SignInWithLinkAsync(account);
+        using var disclaimer = await trainee.PostAsync("/me/disclaimer");
 
         var run = new ScenarioRun(factory, scheduling);
-        var submitted = await run.SubmitAsync(submitting);
-        var running = await run.CallAsync(submitting, Decision.NoShoot);
+        var submitted = await run.CallAsync(trainee, Decision.NoShoot);
+        var submit = trainee.PostAsync($"/attempts/{submitted}/reasoning", new ReasoningRequest(ScenarioRun.Reasoning));
+
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var running = await run.CallAsync(trainee, Decision.NoShoot);
         var link = await accounts.IssueLinkAsync(account, LinkPurpose.SignIn);
 
         await ChangeAsync(admin.PostAsync($"/admin/accounts/{account.Id}/disable"));
+        answer.SetResult(FakeGraderClient.Valid(GraderTask.Grade));
 
-        Assert.That(await StatusOfAsync(submitting.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+        using var graded = await submit.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(await StatusOfAsync(trainee.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
 
         await ChangeAsync(admin.PostAsync($"/admin/accounts/{account.Id}/enable"));
 
-        Assert.That(await StatusOfAsync(submitting.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(await StatusOfAsync(trainee.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
         Assert.That(
             await StatusOfAsync(anyone.PostAsJsonAsync("/sign-in/link", new LinkSignInRequest(link))),
             Is.EqualTo(HttpStatusCode.Gone));
         Assert.That((await ScenarioRun.StoredAsync(running)).State, Is.EqualTo(AttemptState.Abandoned));
-        Assert.That(
-            () => ScenarioRun.StoredAsync(submitted).Result.GradingStatus,
-            Is.EqualTo(GradingStatus.Graded).After(5000, 50));
+        Assert.That((await ScenarioRun.StoredAsync(submitted)).GradingStatus, Is.EqualTo(GradingStatus.Graded));
     }
 
     [Test]
