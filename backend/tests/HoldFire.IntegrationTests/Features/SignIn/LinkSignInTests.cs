@@ -142,4 +142,26 @@ public class LinkSignInTests
 
         Assert.That(await StatusOfUseAsync(LinkPurpose.SignIn, token), Is.EqualTo(HttpStatusCode.Gone));
     }
+
+    [Test]
+    public async Task AnAdminsInvitationNeverStartsASession()
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin, setUp: false);
+        var token = await accounts.IssueLinkAsync(admin, LinkPurpose.Invitation);
+
+        Assert.That(await StatusOfUseAsync(LinkPurpose.Invitation, token), Is.EqualTo(HttpStatusCode.Gone));
+        Assert.That((await TestAccounts.StoredAsync(admin.Id)).SetUpAt, Is.Null);
+    }
+
+    [Test]
+    public async Task ADisabledAccountCannotSignInWithALinkItAlreadyHas()
+    {
+        var account = await accounts.CreateAsync(status: AccountStatus.Disabled);
+        var token = await accounts.IssueLinkAsync(account, LinkPurpose.SignIn);
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        Assert.That(await StatusOfUseAsync(LinkPurpose.SignIn, token), Is.EqualTo(HttpStatusCode.Gone));
+        Assert.That(await database.Sessions.AnyAsync(session => session.AccountId == account.Id), Is.False);
+    }
 }
