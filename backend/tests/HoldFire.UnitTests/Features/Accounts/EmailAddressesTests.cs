@@ -22,4 +22,15 @@ public class EmailAddressesTests
     [TestCase("\"quoted name\"@example.com")]
     [TestCase("n\u0430me@example.com", Description = "A Cyrillic letter that looks like an a.")]
     public void AnythingElseIsRefused(string? address) => Assert.That(EmailAddresses.Normalize(address), Is.Null);
+
+    [TestCase("sam@holdfire.app", true)]
+    [TestCase("sam@example.com", false)]
+    [TestCase("sam@notholdfire.app", false)]
+    [TestCase("sam@mail.holdfire.app", false)]
+    [TestCase("sam@holdfire.app.example.com", false)]
+    [TestCase(null, false)]
+    public void OnlyAHoldFireMailboxCanBeAnAdmins(
+        string? normalized,
+        bool allowed) =>
+        Assert.That(EmailAddresses.IsAdminAddress(normalized), Is.EqualTo(allowed));
 }
