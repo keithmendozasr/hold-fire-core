@@ -47,4 +47,17 @@ public sealed class PostgresDatabase
 
         return new HoldFireDbContext(options.Options);
     }
+
+    /// <summary>Returns once another connection waits for a lock that this one's transaction holds.</summary>
+    public static async Task WaitUntilBlockingAsync(HoldFireDbContext database)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        while (!await database.Database
+            .SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))) AS \"Value\"")
+            .SingleAsync(limit.Token))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), limit.Token);
+        }
+    }
 }

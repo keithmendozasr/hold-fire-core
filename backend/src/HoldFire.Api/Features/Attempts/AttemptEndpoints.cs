@@ -2,6 +2,7 @@ using HoldFire.Api.Data;
 using HoldFire.Api.Data.Configurations;
 using HoldFire.Api.Features.Grading;
 using HoldFire.Api.Features.Library;
+using HoldFire.Api.Features.Sessions;
 using HoldFire.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -57,11 +58,11 @@ public static class AttemptEndpoints
     {
         endpoints
             .MapPost("/schedulings/{schedulingId:guid}/attempts", StartAsync)
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         var attempts = endpoints
             .MapGroup("/attempts/{id:guid}")
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         attempts.MapGet("", GetAsync);
         attempts.MapPost("/ready", ReadyAsync);
@@ -79,7 +80,7 @@ public static class AttemptEndpoints
     /// A scheduling not in the trainee's library is not found, and one the library does not let them start yet is
     /// refused. The library, not the client, decides whether the start is scheduled or a replay.
     /// </summary>
-    private static async Task<Results<Created<StartedAttempt>, NotFound, ProblemHttpResult>> StartAsync(
+    private static async Task<Results<Created<StartedAttempt>, NotFound, UnauthorizedHttpResult, ProblemHttpResult>> StartAsync(
         Guid schedulingId,
         HoldFireDbContext database,
         TimeProvider timeProvider,
@@ -140,11 +141,20 @@ public static class AttemptEndpoints
             return TypedResults.NotFound();
         }
 
+        var sessionId = httpContext.User.GetSessionId();
+
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+
+        if (!await database.TryHoldSessionAsync(sessionId, cancellationToken))
+        {
+            return TypedResults.Unauthorized();
+        }
+
         var attempt = new Attempt
         {
             Id = Guid.CreateVersion7(now),
             AccountId = accountId,
-            SessionId = httpContext.User.GetSessionId(),
+            SessionId = sessionId,
             SchedulingId = schedulingId,
             ScenarioVersionId = version.Id,
             Kind = kind,
@@ -159,6 +169,7 @@ public static class AttemptEndpoints
         try
         {
             await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
             {

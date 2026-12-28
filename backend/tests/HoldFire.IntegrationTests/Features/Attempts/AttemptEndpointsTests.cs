@@ -509,7 +509,7 @@ public class AttemptEndpointsTests
         var attemptId = await StartAsync(trainee, scheduling.Id);
 
         await PostOkAsync(trainee, $"/attempts/{attemptId}/ready");
-        await PostOkAsync(trainee, "/dev/sign-out");
+        await PostOkAsync(trainee, "/session/sign-out");
 
         using var response = await trainee.PostAsync($"/attempts/{attemptId}/activity");
 
@@ -531,7 +531,7 @@ public class AttemptEndpointsTests
 
         failure.Armed = true;
 
-        using var response = await trainee.PostAsync("/dev/sign-out");
+        using var response = await trainee.PostAsync("/session/sign-out");
 
         failure.Armed = false;
 

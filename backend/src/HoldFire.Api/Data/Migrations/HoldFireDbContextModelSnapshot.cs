@@ -30,6 +30,10 @@ namespace HoldFire.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("CanReadReasoning")
+                        .HasColumnType("boolean")
+                        .HasColumnName("can_read_reasoning");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -37,6 +41,26 @@ namespace HoldFire.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("DisclaimerAcknowledgedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("disclaimer_acknowledged_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("role");
+
+                    b.Property<DateTimeOffset?>("SetUpAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("set_up_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -47,7 +71,16 @@ namespace HoldFire.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_accounts");
 
-                    b.ToTable("accounts", (string)null);
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_accounts_email");
+
+                    b.ToTable("accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_accounts_admin_email", "role = 'Trainee' OR (email IS NOT NULL AND email LIKE '%@holdfire.app')");
+
+                            t.HasCheckConstraint("ck_accounts_email_lower_case", "email = lower(email)");
+                        });
                 });
 
             modelBuilder.Entity("HoldFire.Api.Data.Attempt", b =>
@@ -595,6 +628,21 @@ namespace HoldFire.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Mode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("mode");
 
                     b.HasKey("Id")
                         .HasName("pk_sessions");

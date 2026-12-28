@@ -10,7 +10,7 @@ public static class LibraryEndpoints
     {
         endpoints
             .MapGet("/library", GetAsync)
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         return endpoints;
     }

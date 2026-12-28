@@ -21,7 +21,7 @@ public static class AttemptImageEndpoints
     {
         endpoints
             .MapGet("/attempts/{id:guid}/image", GetAsync)
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         return endpoints;
     }

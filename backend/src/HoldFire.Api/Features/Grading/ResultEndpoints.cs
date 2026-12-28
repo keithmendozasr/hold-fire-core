@@ -40,7 +40,7 @@ public static class ResultEndpoints
     {
         var attempts = endpoints
             .MapGroup("/attempts/{id:guid}")
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         attempts.MapGet("/result", GetAsync);
         attempts.MapGet("/result/image", GetImageAsync);

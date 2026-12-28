@@ -1,3 +1,4 @@
+using HoldFire.Api.Features.Sessions;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace HoldFire.Api.Infrastructure.Authentication;
@@ -20,14 +21,14 @@ public static class AuthenticationExtensions
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Strict;
                 options.Cookie.SecurePolicy = securePolicy;
-                options.ExpireTimeSpan = TimeSpan.FromHours(12);
-                options.SlidingExpiration = true;
+                options.ExpireTimeSpan = SessionRules.TraineeMaxLength;
+                options.SlidingExpiration = false;
                 options.Events.OnValidatePrincipal = SessionValidator.ValidateAsync;
                 options.Events.OnRedirectToLogin = context => WriteStatus(context.Response, StatusCodes.Status401Unauthorized);
                 options.Events.OnRedirectToAccessDenied = context => WriteStatus(context.Response, StatusCodes.Status403Forbidden);
             });
 
-        builder.Services.AddAuthorization();
+        builder.Services.AddAuthorization(AccessPolicies.Configure);
 
         return builder;
     }
