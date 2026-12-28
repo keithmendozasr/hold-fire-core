@@ -117,4 +117,20 @@ public class PasskeySignInTests
 
         Assert.That(await StatusOfSignInAsync(answer), Is.EqualTo(HttpStatusCode.BadRequest));
     }
+
+    [Test]
+    public async Task ADisabledAccountCannotSignInWithItsPasskey()
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin);
+        var passkey = await accounts.SetUpPasskeyAsync(admin);
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        await database.Accounts
+            .Where(account => account.Id == admin.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(account => account.Status, AccountStatus.Disabled));
+
+        Assert.That(await StatusOfSignInAsync(passkey.SignIn(await BeginAsync())), Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await database.Sessions.AnyAsync(session => session.AccountId == admin.Id), Is.False);
+    }
 }
