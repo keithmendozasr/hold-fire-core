@@ -72,4 +72,16 @@ public class PasskeySetupTests
         Assert.That(stored.Name, Is.EqualTo("Sam Admin"));
         Assert.That(stored.SetUpAt, Is.EqualTo(factory.Clock.GetUtcNow()));
     }
+
+    [Test]
+    public async Task ThePromptAsksForAVerifiedUserAndAPasskeyTheDeviceCanFindByItself()
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin);
+        var options = (await BeginAsync(await accounts.IssueLinkAsync(admin, LinkPurpose.PasskeySetup))).Options;
+        var selection = options.GetProperty("authenticatorSelection");
+
+        Assert.That(options.GetProperty("rp").GetProperty("id").GetString(), Is.EqualTo("holdfire.app"));
+        Assert.That(selection.GetProperty("userVerification").GetString(), Is.EqualTo("required"));
+        Assert.That(selection.GetProperty("residentKey").GetString(), Is.EqualTo("required"));
+    }
 }
