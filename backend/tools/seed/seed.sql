@@ -95,10 +95,12 @@ INSERT INTO schedulings (id, scenario_id, release_date) VALUES
     ('0b7c1d6e-0000-4000-8000-000000000205', '0b7c1d6e-0000-4000-8000-000000000005', '2026-12-19')
 ON CONFLICT (id) DO NOTHING;
 
+-- The super-admin has no passkey: tools/operator/super-admin.sql gives them one.
 -- The private key of the admin's passkey is public, in web/cypress/support/devAdmin.ts, so this account must never exist in an environment anyone else can reach (PRD 0002 13.7).
 INSERT INTO accounts (id, email, name, role, can_read_reasoning, status, created_at, set_up_at) VALUES
     ('0b7c1d6e-0000-4000-8000-000000000401', 'dev-trainee@example.com', '[Dev sample] Trainee', 'Trainee', false, 'Active', '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'),
-    ('0b7c1d6e-0000-4000-8000-000000000402', 'dev-admin@holdfire.app', '[Dev sample] Admin', 'Admin', false, 'Active', '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z')
+    ('0b7c1d6e-0000-4000-8000-000000000402', 'dev-admin@holdfire.app', '[Dev sample] Admin', 'Admin', false, 'Active', '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'),
+    ('0b7c1d6e-0000-4000-8000-000000000403', 'dev-super-admin@holdfire.app', '[Dev sample] Super-admin', 'SuperAdmin', false, 'Active', '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO passkeys (id, account_id, credential_id, public_key, sign_count, transports, is_backup_eligible, is_backed_up, created_at) VALUES

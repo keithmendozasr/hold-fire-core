@@ -18,7 +18,7 @@ Open the app at <http://localhost:8081>. Every email it sends lands in a local i
 - As a super-admin, run the script below. It prints a link that sets up a passkey in your own browser. The console then lets you invite anyone else.
 
 ```sh
-docker compose exec -T postgres psql -U holdfire -d holdfire -v email=you@holdfire.app -v public_address=http://localhost:8081 < backend/tools/operator/super-admin.sql
+docker compose exec -T postgres psql -U holdfire -d holdfire -v email=dev-super-admin@holdfire.app -v public_address=http://localhost:8081 < backend/tools/operator/super-admin.sql
 ```
 
 The seeded `dev-admin@holdfire.app` is for the end-to-end test, which holds its passkey.
