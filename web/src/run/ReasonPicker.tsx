@@ -1,17 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import type { NoDecisionReason } from '../api/client.ts';
+import { noDecisionLabels } from './noDecisionLabels.ts';
 import { otherTextMaxLength, textLength } from './textRules.ts';
-
-// Wording and codes from PRD 0004 4.2.
-const reasons: [NoDecisionReason, string][] = [
-  ['SceneReading', 'I couldn\'t tell what was happening in the scene.'],
-  ['CueInterpretation', 'I saw what was happening but wasn\'t sure if it was a threat.'],
-  ['Hesitation', 'I knew what to do but couldn\'t commit.'],
-  ['FearOfError', 'I was afraid of making the wrong call.'],
-  ['Pace', 'I ran out of time while still thinking it through.'],
-  ['Distraction', 'I got distracted or missed the start.'],
-  ['Other', 'Other'],
-];
 
 function otherTextProblem(otherText: string)
 {
@@ -68,7 +58,7 @@ export default function ReasonPicker({ onSubmit }: ReasonPickerProps)
       <h1>Time ran out</h1>
       <fieldset className="reasons">
         <legend>Why didn't you choose?</legend>
-        {reasons.map(([code, label]) => (
+        {(Object.keys(noDecisionLabels) as NoDecisionReason[]).map((code) => (
           <label key={code} className="reason">
             <input
               type="radio"
@@ -76,7 +66,7 @@ export default function ReasonPicker({ onSubmit }: ReasonPickerProps)
               value={code}
               checked={reason === code}
               onChange={() => setReason(code)} />
-            {label}
+            {noDecisionLabels[code]}
           </label>
         ))}
       </fieldset>
