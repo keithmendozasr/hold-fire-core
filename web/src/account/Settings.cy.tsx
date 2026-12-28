@@ -76,4 +76,13 @@ describe('Settings', () =>
 
     cy.get('@onSignedOut').should('have.been.calledOnce');
   });
+
+  it('keeps an admin who is training away from the account', () =>
+  {
+    mount({}, traineeSession({ role: 'Admin' }));
+
+    cy.contains('sign in again as an admin').should('be.visible');
+    cy.contains('button', 'Add a passkey').should('not.exist');
+    cy.contains('button', 'Ask for deletion').should('not.exist');
+  });
 });
