@@ -4,6 +4,7 @@ using HoldFire.Api.Features.Grading;
 using HoldFire.Api.Features.Library;
 using HoldFire.Api.Features.Sessions;
 using HoldFire.Api.Infrastructure.Authentication;
+using HoldFire.Api.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -262,7 +263,7 @@ public static class AttemptEndpoints
 
                 if (refusal is null)
                 {
-                    (token, var hash) = ImageTokens.Create();
+                    (token, var hash) = SecretTokens.Create();
                     database.ImageGrants.Add(new ImageGrant { AttemptId = attempt.Id, TokenHash = hash, IssuedAt = now });
                 }
 
