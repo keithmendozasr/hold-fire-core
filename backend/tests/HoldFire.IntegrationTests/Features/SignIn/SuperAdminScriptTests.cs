@@ -1,0 +1,91 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using DotNet.Testcontainers.Containers;
+using HoldFire.Api.Data;
+using HoldFire.Api.Features.Accounts;
+using HoldFire.Api.Features.Audit;
+using HoldFire.Api.Features.Passkeys;
+using HoldFire.Api.Features.Sessions;
+using HoldFire.Api.Features.SignIn;
+using HoldFire.Api.Infrastructure.Tokens;
+using HoldFire.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace HoldFire.IntegrationTests.Features.SignIn;
+
+/// <summary>
+/// PRD 0002 T3: the operator script creates the first super-admin and recovers one (15.3). The script takes the time
+/// from the database, so this fixture's clock starts at the real time.
+/// </summary>
+[TestFixture]
+public partial class SuperAdminScriptTests
+{
+    private HoldFireApiFactory factory = null!;
+
+    private TestAccounts accounts = null!;
+
+    private HttpClient anyone = null!;
+
+    [OneTimeSetUp]
+    public void StartApi()
+    {
+        factory = new HoldFireApiFactory();
+        factory.Clock.SetUtcNow(DateTimeOffset.UtcNow);
+        accounts = new TestAccounts(factory);
+        anyone = factory.CreateClient();
+    }
+
+    [OneTimeTearDown]
+    public void StopApi()
+    {
+        anyone.Dispose();
+        factory.Dispose();
+    }
+
+    [GeneratedRegex(@"^https://app\.holdfire\.app/passkey-setup#([\w-]{43})\s*$", RegexOptions.Multiline)]
+    private static partial Regex Link();
+
+    private static string ScriptPath([CallerFilePath] string testPath = "") =>
+        Path.Combine(Path.GetDirectoryName(testPath)!, "../../../../tools/operator/super-admin.sql");
+
+    private static Task<ExecResult> RunAsync(string email) =>
+        PostgresDatabase.RunScriptAsync(
+            ScriptPath(),
+            new Dictionary<string, string> { ["email"] = email, ["public_address"] = "https://app.holdfire.app" });
+
+    private static string TokenIn(ExecResult result)
+    {
+        Assert.That(result.ExitCode, Is.Zero, result.Stderr);
+
+        return Link().Match(result.Stdout).Groups[1].Value;
+    }
+
+    private static async Task<List<AuditEntry>> AuditOfAsync(Guid accountId)
+    {
+        await using var database = PostgresDatabase.CreateContext();
+
+        return await database.AuditEntries
+            .Where(entry => entry.TargetId == accountId)
+            .OrderBy(entry => entry.Id)
+            .ToListAsync();
+    }
+
+    private async Task<SoftwarePasskey> RegisterAsync(string token)
+    {
+        var passkey = new SoftwarePasskey();
+
+        using var begun = await anyone.PostAsJsonAsync("/passkey-setup/options", new PasskeySetupOptionsRequest(token));
+
+        var answer = passkey.Register((await begun.Content.ReadFromJsonAsync<PasskeyPrompt>())!);
+
+        using var response = await anyone.PostAsJsonAsync(
+            "/passkey-setup",
+            new PasskeySetupRequest(token, null, answer.ChallengeId, answer.Credential));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+
+        return passkey;
+    }
+}
