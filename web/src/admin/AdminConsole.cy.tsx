@@ -73,4 +73,30 @@ describe('AdminConsole', () =>
     cy.get('@deleteAccount').should('have.been.calledOnceWith', 'account-2');
     cy.contains('h1', 'Account deleted').should('be.visible');
   });
+
+  it('leaves admin accounts to super-admins', () =>
+  {
+    mount({ getAccount: cy.stub().resolves(adminAccount({ role: 'Admin', email: 'jo@holdfire.app' })) });
+    openUser();
+
+    cy.contains('Only a super-admin can change an admin account').should('be.visible');
+    cy.contains('button', 'Disable').should('not.exist');
+  });
+
+  it('offers a super-admin what only they can do', () =>
+  {
+    mount(
+      { getAccount: cy.stub().resolves(adminAccount({ role: 'Admin', email: 'jo@holdfire.app' })) },
+      adminSession({ role: 'SuperAdmin', canReadReasoning: true }));
+    openUser();
+
+    cy.contains('button', 'Let them read answers').click();
+    cy.get('@setReasoningPermission').should('have.been.calledOnceWith', 'account-2', true);
+
+    cy.contains('button', 'Make trainee').click();
+    cy.contains('button', 'Yes, change the role').click();
+    cy.get('@changeRole').should('have.been.calledOnceWith', 'account-2', 'Trainee');
+
+    cy.contains('button', 'Send a passkey setup link').should('be.visible');
+  });
 });
