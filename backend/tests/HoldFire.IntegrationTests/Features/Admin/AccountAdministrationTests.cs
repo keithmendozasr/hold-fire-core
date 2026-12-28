@@ -131,6 +131,36 @@ public class AccountAdministrationTests
     }
 
     [Test]
+    public async Task DisablingEndsSessionsForGoodAndKeepsSubmittedAttempts()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var admin = await accounts.SignInNewAdminAsync();
+        using var submitting = await accounts.SignInWithLinkAsync(account);
+        using var disclaimer = await submitting.PostAsync("/me/disclaimer");
+
+        var run = new ScenarioRun(factory, scheduling);
+        var submitted = await run.SubmitAsync(submitting);
+        var running = await run.CallAsync(submitting, Decision.NoShoot);
+        var link = await accounts.IssueLinkAsync(account, LinkPurpose.SignIn);
+
+        await ChangeAsync(admin.PostAsync($"/admin/accounts/{account.Id}/disable"));
+
+        Assert.That(await StatusOfAsync(submitting.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+
+        await ChangeAsync(admin.PostAsync($"/admin/accounts/{account.Id}/enable"));
+
+        Assert.That(await StatusOfAsync(submitting.GetAsync("/session")), Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(
+            await StatusOfAsync(anyone.PostAsJsonAsync("/sign-in/link", new LinkSignInRequest(link))),
+            Is.EqualTo(HttpStatusCode.Gone));
+        Assert.That((await ScenarioRun.StoredAsync(running)).State, Is.EqualTo(AttemptState.Abandoned));
+        Assert.That(
+            () => ScenarioRun.StoredAsync(submitted).Result.GradingStatus,
+            Is.EqualTo(GradingStatus.Graded).After(5000, 50));
+    }
+
+    [Test]
     public async Task TwoSuperAdminsWhoDisableEachOtherAtOnceLeaveOneActive()
     {
         using var one = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
