@@ -6,5 +6,20 @@ namespace HoldFire.UnitTests.Features.Accounts;
 [TestFixture]
 public class EmailAddressesTests
 {
+    [TestCase(" First.Last+Beta@Example.COM ", "first.last+beta@example.com")]
+    [TestCase("a@b.co", "a@b.co")]
+    public void AnAddressIsTrimmedAndLowerCased(
+        string address,
+        string normalized) =>
+        Assert.That(EmailAddresses.Normalize(address), Is.EqualTo(normalized));
 
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("name")]
+    [TestCase("name@host")]
+    [TestCase("two@at@example.com")]
+    [TestCase("name@example.com\r\nBcc: other@example.com")]
+    [TestCase("\"quoted name\"@example.com")]
+    [TestCase("n\u0430me@example.com", Description = "A Cyrillic letter that looks like an a.")]
+    public void AnythingElseIsRefused(string? address) => Assert.That(EmailAddresses.Normalize(address), Is.Null);
 }
