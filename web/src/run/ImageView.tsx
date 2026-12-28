@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../api/ApiContext.ts';
-import { ApiError } from '../api/client.ts';
+import { ApiError } from '../api/http.ts';
 
 type ImageViewProps = {
   attemptId: string;

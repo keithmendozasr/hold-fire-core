@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ApiError, type TraineeLibrary } from '../api/client.ts';
+import type { TraineeLibrary } from '../api/client.ts';
+import { ApiError } from '../api/http.ts';
 import { useApi } from '../api/ApiContext.ts';
 
 const releaseDateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });

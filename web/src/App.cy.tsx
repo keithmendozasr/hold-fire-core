@@ -1,11 +1,13 @@
-import { attemptResult, fakeApi } from '../cypress/support/fakeApi.ts';
-import { ApiError } from './api/client.ts';
+import { attemptResult, fakeApi, traineeSession } from '../cypress/support/fakeApi.ts';
+import { ApiError } from './api/http.ts';
 import App from './App.tsx';
+import type { AccountLink } from './links.ts';
 import { readSubmittedAttempt, rememberSubmittedAttempt } from './result/submittedAttempt.ts';
 
 describe('App', () =>
 {
-  const mount = (overrides: Parameters<typeof fakeApi>[0] = {}) => cy.mountWithApi(<App />, fakeApi(overrides));
+  const mount = (overrides: Parameters<typeof fakeApi>[0] = {}, link: AccountLink | null = null) =>
+    cy.mountWithApi(<App link={link} />, fakeApi(overrides));
 
   const expectRemembered = (attemptId: string | null) => cy.then(() => expect(readSubmittedAttempt()?.attemptId ?? null).to.equal(attemptId));
 
@@ -61,7 +63,7 @@ describe('App', () =>
     cy.contains('h1', 'Sign in').should('be.visible');
     expectRemembered('attempt-1');
 
-    cy.contains('button', 'Sign in as a new trainee').click();
+    cy.contains('button', 'Sign in with a passkey').click();
 
     cy.contains('.score', '4 out of 5').should('be.visible');
   });
@@ -149,5 +151,78 @@ describe('App', () =>
     cy.contains('h1', 'Your answer was not received', { timeout: 15_000 }).should('be.visible');
     cy.get('@left').should('have.been.calledOnceWith', 'attempt-1');
     expectRemembered(null);
+  });
+
+  it('asks a visitor to sign in', () =>
+  {
+    mount({ getSession: cy.stub().rejects(new ApiError(401, null)) });
+
+    cy.contains('h1', 'Sign in').should('be.visible');
+  });
+
+  it('offers another try when the session cannot be loaded', () =>
+  {
+    const getSession = cy.stub();
+
+    getSession.onFirstCall().rejects(new TypeError('Failed to fetch'));
+    getSession.resolves(traineeSession());
+    mount({ getSession });
+
+    cy.contains('button', 'Try again').click();
+
+    cy.contains('h1', 'Library').should('be.visible');
+  });
+
+  it('asks an admin how to continue before showing anything else', () =>
+  {
+    mount({ getSession: cy.stub().resolves(traineeSession({ role: 'Admin', mode: null })) });
+
+    cy.contains('h1', 'How do you want to continue?').should('be.visible');
+    cy.contains('button', 'As a trainee').click();
+
+    cy.get('@chooseMode').should('have.been.calledOnceWith', 'Trainee');
+    cy.contains('h1', 'Library').should('be.visible');
+  });
+
+  it('goes on with the choice an admin already made in another tab', () =>
+  {
+    const getSession = cy.stub();
+
+    getSession.onFirstCall().resolves(traineeSession({ role: 'Admin', mode: null }));
+    getSession.resolves(traineeSession({ role: 'Admin', mode: 'Trainee' }));
+    mount({ getSession, chooseMode: cy.stub().rejects(new ApiError(409, { code: 'ModeAlreadyChosen' })) });
+
+    cy.contains('button', 'As an admin').click();
+
+    cy.contains('h1', 'Library').should('be.visible');
+  });
+
+  it('opens an emailed link even when someone is signed in, and offers a new trainee a passkey', () =>
+  {
+    mount({}, { kind: 'invitation', token: 'a-token' });
+
+    cy.get('#name').type('Jo Trainee');
+    cy.contains('button', 'Set up my account').click();
+
+    cy.contains('h1', 'Sign in faster next time?').should('be.visible');
+    cy.contains('button', 'Not now').click();
+
+    cy.contains('h1', 'Library').should('be.visible');
+    cy.get('@addPasskey').should('not.have.been.called');
+  });
+
+  it('signs out, and says so when it could not', () =>
+  {
+    const signOut = cy.stub();
+
+    signOut.onFirstCall().rejects(new TypeError('Failed to fetch'));
+    signOut.resolves();
+    mount({ signOut });
+
+    cy.contains('button', 'Sign out').click();
+    cy.contains('[role="alert"]', 'You are still signed in').should('be.visible');
+
+    cy.contains('button', 'Sign out').click();
+    cy.contains('h1', 'Sign in').should('be.visible');
   });
 });

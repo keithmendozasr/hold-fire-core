@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ApiError, outcomeUnknown, type AttemptResult } from '../api/client.ts';
+import type { AttemptResult } from '../api/client.ts';
+import { ApiError, outcomeUnknown } from '../api/http.ts';
 import { useApi } from '../api/ApiContext.ts';
 import { disclaimerText } from '../disclaimer.ts';
 import GradingWait from './GradingWait.tsx';

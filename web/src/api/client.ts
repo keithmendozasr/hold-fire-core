@@ -1,20 +1,10 @@
 import * as z from 'zod';
-
-const apiBase = '/api';
+import { accountCalls } from './accounts.ts';
+import { apiBase, request, requestParsed } from './http.ts';
 
 // Past the proxy's own limit (web/nginx.conf), so this fires only when the connection died without an error, as on a suspended phone.
 export const gradingTimeoutMs = 110_000;
 const resultTimeoutMs = 15_000;
-
-type Method = 'GET' | 'POST';
-
-const problemSchema = z.object({
-  title: z.string().optional(),
-  code: z.string().optional(),
-  state: z.string().nullable().optional(),
-});
-
-type Problem = z.infer<typeof problemSchema>;
 
 // Only the fields the page reads: Zod drops the rest, so the API can add fields without breaking the page.
 const schedulingSchema = z.object({
@@ -73,83 +63,6 @@ const readySchema = z.object({
   displayTimeMs: z.int().positive(),
 });
 
-export class ApiError extends Error
-{
-  readonly status: number;
-  readonly code: string | null;
-  readonly state: string | null;
-
-  constructor(status: number, problem: Problem | null)
-  {
-    super(problem?.title ?? `Request failed with status ${status}.`);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = problem?.code ?? null;
-    this.state = problem?.state ?? null;
-  }
-}
-
-/** True when the server may have acted on the request although no answer came back: a dropped connection, a timeout or a 5xx. */
-export function outcomeUnknown(failure: unknown)
-{
-  return failure instanceof TypeError
-    || failure instanceof DOMException
-    || (failure instanceof ApiError && failure.status >= 500);
-}
-
-type SendOptions = {
-  body?: unknown;
-  timeoutMs?: number;
-
-  /** Lets the browser finish sending after the page has closed. */
-  keepalive?: boolean;
-};
-
-async function send(method: Method, path: string, { body, timeoutMs, keepalive }: SendOptions = {})
-{
-  const response = await fetch(`${apiBase}${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    keepalive,
-    signal: timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs),
-  });
-
-  if (!response.ok)
-  {
-    const problem = response.headers.get('Content-Type')?.includes('json')
-      ? problemSchema.safeParse(await response.json()).data ?? null
-      : null;
-
-    throw new ApiError(response.status, problem);
-  }
-
-  return response;
-}
-
-async function request(method: Method, path: string, options?: SendOptions)
-{
-  await send(method, path, options);
-}
-
-async function requestParsed<Schema extends z.ZodType>(
-  schema: Schema,
-  method: Method,
-  path: string,
-  options?: SendOptions): Promise<z.infer<Schema>>
-{
-  const response = await send(method, path, options);
-  const parsed = schema.safeParse(await response.json());
-
-  if (!parsed.success)
-  {
-    throw new Error(`The API's response to ${method} ${path} was not in the expected form.`, { cause: parsed.error });
-  }
-
-  return parsed.data;
-}
-
 // A beacon outlives the page; keepalive fetch is the fallback when the browser refuses to queue one.
 function reportLeft(url: string)
 {
@@ -162,8 +75,8 @@ function reportLeft(url: string)
 export function createApiClient()
 {
   return {
+    ...accountCalls,
     getLibrary: () => requestParsed(librarySchema, 'GET', '/library'),
-    devSignIn: () => request('POST', '/dev/sign-in', { body: {} }),
     acknowledgeDisclaimer: () => request('POST', '/me/disclaimer'),
     startAttempt: (schedulingId: string) =>
       requestParsed(startedAttemptSchema, 'POST', `/schedulings/${schedulingId}/attempts`),
