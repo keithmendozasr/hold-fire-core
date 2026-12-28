@@ -94,4 +94,27 @@ public class PasskeySignInTests
             await StatusOfAsync(trainee.PostAsync("/session/mode", new ChooseModeRequest(SessionMode.Admin))),
             Is.EqualTo(HttpStatusCode.Conflict));
     }
+
+    [Test]
+    public async Task AnAnswerSignsInOnce()
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin);
+        var passkey = await accounts.SetUpPasskeyAsync(admin);
+        var answer = passkey.SignIn(await BeginAsync());
+
+        Assert.That(await StatusOfSignInAsync(answer), Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await StatusOfSignInAsync(answer), Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task AnAnswerAfterFiveMinutesIsRefused()
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin);
+        var passkey = await accounts.SetUpPasskeyAsync(admin);
+        var answer = passkey.SignIn(await BeginAsync());
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.That(await StatusOfSignInAsync(answer), Is.EqualTo(HttpStatusCode.BadRequest));
+    }
 }
