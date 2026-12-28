@@ -35,6 +35,17 @@ ul.schedulings > li { display: flex; flex-wrap: wrap; align-items: center; gap: 
 .done { font-family: var(--mono); font-size: .8rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: .1rem .6rem; }
 ul.rows { margin-bottom: 1rem; }
 ul.rows > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+h3 { margin: 1rem 0 .25rem; font-size: 1rem; }
+.text-button { padding: 0; border: 0; background: transparent; color: var(--text); font: 600 1rem/1.5 var(--body); text-align: left; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; overflow-wrap: anywhere; }
+.text-button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.id { font: 500 .85rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.search { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
+.search .field { flex: 1 1 14rem; margin: 0; }
+.page-number { align-self: center; }
+.confirm, .attempt-text { flex-basis: 100%; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
 .alternative { margin-top: 1.5rem; }
 footer.app { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--subtle); font-size: .9rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
