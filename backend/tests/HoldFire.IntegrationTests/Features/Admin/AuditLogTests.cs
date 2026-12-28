@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HoldFire.IntegrationTests.Features.Admin;
 
-/// <summary>PRD 0002 T5: every admin write and every read of a trainee's text leaves one entry. This fixture's dates are in 2036.</summary>
+/// <summary>PRD 0002 T5: every admin write and every read of a trainee's text leaves one entry. The log covers the whole shared database, so this fixture's dates are in 2040, after every other fixture's.</summary>
 [TestFixture]
 public class AuditLogTests
 {
@@ -30,10 +30,10 @@ public class AuditLogTests
     public async Task StartApi()
     {
         factory = new HoldFireApiFactory();
-        factory.Clock.SetUtcNow(new DateTimeOffset(2036, 3, 1, 15, 0, 0, TimeSpan.Zero));
+        factory.Clock.SetUtcNow(new DateTimeOffset(2040, 3, 1, 15, 0, 0, TimeSpan.Zero));
         accounts = new TestAccounts(factory);
         superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
-        run = new ScenarioRun(factory, await TestScenarios.CreateAsync(new DateOnly(2036, 2, 1)));
+        run = new ScenarioRun(factory, await TestScenarios.CreateAsync(new DateOnly(2040, 2, 1)));
     }
 
     [OneTimeTearDown]
