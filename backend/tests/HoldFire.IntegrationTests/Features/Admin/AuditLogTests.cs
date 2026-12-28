@@ -206,4 +206,22 @@ public class AuditLogTests
         Assert.That(await listed.Content.ReadAsStringAsync(), Does.Not.Contain("sun"));
         Assert.That(text.NoDecisionOtherText, Is.EqualTo("The sun was in my eyes."));
     }
+
+    [Test]
+    public async Task TheLogListsTheNewestFirstAndNamesOnlyTheAdmin()
+    {
+        var account = await accounts.CreateAsync();
+
+        factory.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        using var disabled = await superAdmin.PostAsync($"/admin/accounts/{account.Id}/disable");
+        using var response = await superAdmin.GetAsync("/admin/audit-log");
+
+        var actor = await TestAccounts.StoredAsync(superAdmin.AccountId);
+        var body = await response.Content.ReadAsStringAsync();
+        var newest = (await response.Content.ReadFromJsonAsync<Page<AuditEntryView>>(SessionClient.Json))!.Items[0];
+
+        Assert.That((newest.Action, newest.TargetId, newest.ActorEmail), Is.EqualTo((AuditAction.AccountDisabled, account.Id, actor.Email)));
+        Assert.That(body, Does.Not.Contain(account.Email).And.Not.Contain(account.Name));
+    }
 }
