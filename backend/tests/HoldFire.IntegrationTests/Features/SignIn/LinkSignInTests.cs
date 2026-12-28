@@ -122,4 +122,24 @@ public class LinkSignInTests
 
         Assert.That(await StatusOfUseAsync(purpose, lateToken), Is.EqualTo(HttpStatusCode.Gone));
     }
+
+    [Test]
+    public async Task ANewLinkCancelsTheEarlierOne()
+    {
+        var account = await accounts.CreateAsync();
+        var earlier = await accounts.IssueLinkAsync(account, LinkPurpose.SignIn);
+        var newer = await accounts.IssueLinkAsync(account, LinkPurpose.SignIn);
+
+        Assert.That(await StatusOfUseAsync(LinkPurpose.SignIn, earlier), Is.EqualTo(HttpStatusCode.Gone));
+        Assert.That(await StatusOfUseAsync(LinkPurpose.SignIn, newer), Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task ALinkWorksOnlyForWhatItWasMadeFor()
+    {
+        var account = await accounts.CreateAsync(setUp: false);
+        var token = await accounts.IssueLinkAsync(account, LinkPurpose.Invitation);
+
+        Assert.That(await StatusOfUseAsync(LinkPurpose.SignIn, token), Is.EqualTo(HttpStatusCode.Gone));
+    }
 }
