@@ -30,4 +30,12 @@ public class AccountEmailsTests
         Emails.DeletionRequested(To),
         Emails.AccountDeleted(To),
     ];
+
+    [TestCaseSource(nameof(WithLink))]
+    public void ALinkIsInBothBodiesAndNeverInTheSubject(EmailMessage message)
+    {
+        Assert.That(message.Text.Split('\n'), Does.Contain(Link.AbsoluteUri));
+        Assert.That(message.Html, Does.Contain($"href=\"{Link.AbsoluteUri}\""));
+        Assert.That(message.Subject, Does.Not.Contain("http"));
+    }
 }
