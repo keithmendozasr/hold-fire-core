@@ -95,26 +95,28 @@ INSERT INTO schedulings (id, scenario_id, release_date) VALUES
     ('0b7c1d6e-0000-4000-8000-000000000205', '0b7c1d6e-0000-4000-8000-000000000005', '2026-12-19')
 ON CONFLICT (id) DO NOTHING;
 
+-- A developer may have given one of these addresses to another account, which is then left as it is.
 -- The super-admin has no passkey: tools/operator/super-admin.sql gives them one.
 -- The private key of the admin's passkey is public, in web/cypress/support/devAdmin.ts, so this account must never exist in an environment anyone else can reach (PRD 0002 13.7).
 INSERT INTO accounts (id, email, name, role, can_read_reasoning, status, created_at, set_up_at) VALUES
     ('0b7c1d6e-0000-4000-8000-000000000401', 'dev-trainee@example.com', '[Dev sample] Trainee', 'Trainee', false, 'Active', '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'),
     ('0b7c1d6e-0000-4000-8000-000000000402', 'dev-admin@holdfire.app', '[Dev sample] Admin', 'Admin', false, 'Active', '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'),
     ('0b7c1d6e-0000-4000-8000-000000000403', 'dev-super-admin@holdfire.app', '[Dev sample] Super-admin', 'SuperAdmin', false, 'Active', '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
-INSERT INTO passkeys (id, account_id, credential_id, public_key, sign_count, transports, is_backup_eligible, is_backed_up, created_at) VALUES
-    (
-        '0b7c1d6e-0000-4000-8000-000000000501',
-        '0b7c1d6e-0000-4000-8000-000000000402',
-        '\x8e7fc4f25bafda89ce4a6591876fe441a489a0baa4a721995140efe15e4b2702',
-        '\xa5010203262001215820d036bc9536eee468c30368b69d19f4e5dde2dee4cfd9d3bf894f9634636fd42e225820f784f4a54d5b5c2b073dec6a8eaf5ed5474e5247c74de0ad64541210bd7b27d1',
-        0,
-        '{internal}',
-        false,
-        false,
-        '2026-12-27T00:00:00Z'
-    )
+INSERT INTO passkeys (id, account_id, credential_id, public_key, sign_count, transports, is_backup_eligible, is_backed_up, created_at)
+SELECT
+    '0b7c1d6e-0000-4000-8000-000000000501',
+    id,
+    '\x8e7fc4f25bafda89ce4a6591876fe441a489a0baa4a721995140efe15e4b2702'::bytea,
+    '\xa5010203262001215820d036bc9536eee468c30368b69d19f4e5dde2dee4cfd9d3bf894f9634636fd42e225820f784f4a54d5b5c2b073dec6a8eaf5ed5474e5247c74de0ad64541210bd7b27d1'::bytea,
+    0,
+    '{internal}'::text[],
+    false,
+    false,
+    '2026-12-27T00:00:00Z'::timestamptz
+FROM accounts
+WHERE id = '0b7c1d6e-0000-4000-8000-000000000402'
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;
