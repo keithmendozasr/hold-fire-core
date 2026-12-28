@@ -94,22 +94,30 @@ public class SignInSweepTests
         Assert.That(left, Is.EquivalentTo(kept.Select(session => session.Id)));
     }
 
-    [Test]
-    public async Task ASessionThatExpiredUnnoticedAbandonsItsAttempt()
+    private Attempt NewAttempt(
+        Session session,
+        AttemptState state)
     {
-        var session = NewSession(SessionMode.Trainee, SessionRules.TraineeMaxLength, TimeSpan.FromMinutes(1));
         var scenario = new Scenario { Id = Guid.CreateVersion7(), Title = "[Test] Expired session" };
-        var attempt = new Attempt
+
+        return new Attempt
         {
             Id = Guid.CreateVersion7(),
             AccountId = account.Id,
             SessionId = session.Id,
             Scheduling = new Scheduling { Id = Guid.CreateVersion7(), Scenario = scenario },
             ScenarioVersion = new ScenarioVersion { Id = Guid.CreateVersion7(), Scenario = scenario, DisplayTimeMs = 2500 },
-            State = AttemptState.Reading,
+            State = state,
             StartedAt = Now.AddMinutes(-1),
             LastActivityAt = Now.AddMinutes(-1),
         };
+    }
+
+    [Test]
+    public async Task ASessionThatExpiredUnnoticedAbandonsItsAttempt()
+    {
+        var session = NewSession(SessionMode.Trainee, SessionRules.TraineeMaxLength, TimeSpan.FromMinutes(1));
+        var attempt = NewAttempt(session, AttemptState.Reading);
 
         database.AddRange(session, attempt);
         await database.SaveChangesAsync();
@@ -120,6 +128,27 @@ public class SignInSweepTests
         var stored = await database.Attempts.SingleAsync(a => a.Id == attempt.Id);
 
         Assert.That((stored.State, stored.EndedAt), Is.EqualTo((AttemptState.Abandoned, (DateTimeOffset?)Now)));
+    }
+
+    [Test]
+    public async Task ASessionThatCannotBeEndedDoesNotStopTheRest()
+    {
+        var unendable = NewSession(SessionMode.Trainee, SessionRules.TraineeMaxLength, TimeSpan.FromMinutes(1));
+        var expired = NewSession(SessionMode.Trainee, SessionRules.TraineeMaxLength, TimeSpan.FromMinutes(1));
+
+        // Without the time the image was served, no deadline can be worked out.
+        database.AddRange(unendable, expired, NewAttempt(unendable, AttemptState.ImageServed));
+        await database.SaveChangesAsync();
+        database.ChangeTracker.Clear();
+
+        var result = await SignInSweep.RunAsync(database, Now, NullLogger.Instance, CancellationToken.None);
+
+        var left = await database.Sessions
+            .Select(session => session.Id)
+            .ToListAsync();
+
+        Assert.That(result.Failed, Is.EqualTo(1));
+        Assert.That(left, Is.EqualTo(new[] { unendable.Id }));
     }
 
     [Test]
