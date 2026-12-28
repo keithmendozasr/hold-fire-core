@@ -88,4 +88,42 @@ public partial class SuperAdminScriptTests
 
         return passkey;
     }
+
+    [Test]
+    public async Task ItCreatesTheFirstSuperAdmin()
+    {
+        var email = $"first-{Guid.NewGuid():N}@holdfire.app";
+        var passkey = await RegisterAsync(TokenIn(await RunAsync($" {email.ToUpperInvariant()} ")));
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        var account = await database.Accounts.SingleAsync(a => a.Email == email);
+
+        using var session = await accounts.SignInWithPasskeyAsync(account, passkey, SessionMode.Admin);
+
+        var audit = await AuditOfAsync(account.Id);
+
+        Assert.That(account.Role, Is.EqualTo(AccountRole.SuperAdmin));
+        Assert.That(account.SetUpAt, Is.Not.Null);
+        Assert.That(
+            audit.Where(entry => entry.ActorAccountId is null).Select(entry => (entry.Action, entry.Role)),
+            Is.EqualTo(new (AuditAction, AccountRole?)[]
+            {
+                (AuditAction.AccountCreated, AccountRole.SuperAdmin),
+                (AuditAction.PasskeySetupLinkIssued, null),
+            }));
+    }
+
+    [Test]
+    public async Task ItsLinkLastsTenMinutes()
+    {
+        var token = TokenIn(await RunAsync($"late-{Guid.NewGuid():N}@holdfire.app"));
+
+        await using var database = PostgresDatabase.CreateContext();
+
+        var hash = SecretTokens.Hash(token);
+        var link = await database.AccountLinks.SingleAsync(l => l.TokenHash == hash);
+
+        Assert.That(link.ExpiresAt - link.CreatedAt, Is.EqualTo(TimeSpan.FromMinutes(10)));
+    }
 }
