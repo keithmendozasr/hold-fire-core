@@ -124,4 +124,19 @@ public class PasskeySetupTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Gone));
         Assert.That(await PasskeysOfAsync(admin), Is.Zero);
     }
+
+    [Test]
+    public async Task APromptMadeForOneAccountAddsNoPasskeyToAnother()
+    {
+        var one = await accounts.CreateAsync(AccountRole.Admin);
+        var other = await accounts.CreateAsync(AccountRole.Admin);
+        var prompt = await BeginAsync(await accounts.IssueLinkAsync(one, LinkPurpose.PasskeySetup));
+
+        using var response = await RegisterAsync(
+            await accounts.IssueLinkAsync(other, LinkPurpose.PasskeySetup),
+            new SoftwarePasskey().Register(prompt));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await PasskeysOfAsync(other), Is.Zero);
+    }
 }
