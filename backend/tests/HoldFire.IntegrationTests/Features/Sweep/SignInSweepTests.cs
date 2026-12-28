@@ -91,4 +91,32 @@ public class SignInSweepTests
 
         Assert.That(left, Is.EquivalentTo(kept.Select(session => session.Id)));
     }
+
+    [Test]
+    public async Task SpentLinksAreDeletedOnceTheHourlyLimitNoLongerCountsThem()
+    {
+        var hour = TimeSpan.FromHours(1);
+        var tenMinutes = TimeSpan.FromMinutes(10);
+        AccountLink[] kept =
+        [
+            NewLink(hour * 2, hour * 48),
+            NewLink(tenMinutes * 2, tenMinutes),
+            NewLink(tenMinutes, hour, used: true),
+        ];
+
+        database.AddRange(kept.AsEnumerable());
+        database.AddRange(
+            NewLink(hour, tenMinutes),
+            NewLink(hour * 2, hour * 48, used: true));
+        await database.SaveChangesAsync();
+
+        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+
+        var left = await database.AccountLinks
+            .AsNoTracking()
+            .Select(link => link.Id)
+            .ToListAsync();
+
+        Assert.That(left, Is.EquivalentTo(kept.Select(link => link.Id)));
+    }
 }
