@@ -45,6 +45,7 @@ public sealed class HoldFireApiFactory(
         builder.UseSetting($"{EmailOptions.Section}:{nameof(EmailOptions.Smtp)}:{nameof(SmtpEmailOptions.UserName)}", "not-a-user");
         builder.UseSetting($"{EmailOptions.Section}:{nameof(EmailOptions.Smtp)}:{nameof(SmtpEmailOptions.Password)}", "not-a-password");
         builder.UseSetting($"{PublicSiteOptions.Section}:{nameof(PublicSiteOptions.Address)}", "https://app.holdfire.app");
+        builder.UseSetting($"{PublicSiteOptions.Section}:{nameof(PublicSiteOptions.PasskeyDomain)}", "holdfire.app");
         builder.UseSetting($"{ClientAddressOptions.Section}:{nameof(ClientAddressOptions.TrustedProxies)}:0", "10.0.0.0/8");
         builder.UseSetting($"{ClientAddressOptions.Section}:{nameof(ClientAddressOptions.SignInRequestsPerHour)}", "100000");
         builder.ConfigureTestServices(services =>
