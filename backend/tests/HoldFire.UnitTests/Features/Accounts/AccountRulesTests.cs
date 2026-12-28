@@ -56,6 +56,40 @@ public class AccountRulesTests
         AccountRefusal? expected) =>
         Assert.That(AccountRules.CheckCreate(AccountRole.SuperAdmin, role, email), Is.EqualTo(expected));
 
+    [TestCase(AccountRole.Trainee, AccountStatus.Active, 1, null)]
+    [TestCase(AccountRole.Admin, AccountStatus.Active, 1, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountStatus.Active, 2, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountStatus.Active, 1, AccountRefusal.LastSuperAdmin)]
+    [TestCase(AccountRole.Trainee, AccountStatus.Disabled, 1, AccountRefusal.NothingToChange)]
+    public void AnActiveAccountCanBeDisabledUnlessItIsTheLastSuperAdmin(
+        AccountRole role,
+        AccountStatus status,
+        int activeSuperAdmins,
+        AccountRefusal? expected) =>
+        Assert.That(AccountRules.CheckDisable(Make(role, status), activeSuperAdmins), Is.EqualTo(expected));
+
+    [TestCase(AccountStatus.Disabled, null)]
+    [TestCase(AccountStatus.Active, AccountRefusal.NothingToChange)]
+    public void OnlyADisabledAccountCanBeEnabled(
+        AccountStatus status,
+        AccountRefusal? expected) =>
+        Assert.That(AccountRules.CheckEnable(Make(status: status)), Is.EqualTo(expected));
+
+    [TestCase(AccountRole.Trainee, AccountRole.Admin, AccountStatus.Active, 1, null)]
+    [TestCase(AccountRole.Trainee, AccountRole.Admin, AccountStatus.Disabled, 1, AccountRefusal.AccountDisabled)]
+    [TestCase(AccountRole.Admin, AccountRole.Admin, AccountStatus.Active, 1, AccountRefusal.NothingToChange)]
+    [TestCase(AccountRole.Admin, AccountRole.Trainee, AccountStatus.Disabled, 1, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountRole.Admin, AccountStatus.Active, 2, null)]
+    [TestCase(AccountRole.SuperAdmin, AccountRole.Admin, AccountStatus.Active, 1, AccountRefusal.LastSuperAdmin)]
+    [TestCase(AccountRole.SuperAdmin, AccountRole.Trainee, AccountStatus.Disabled, 1, null)]
+    public void ARoleCanChangeUnlessItTakesTheLastSuperAdmin(
+        AccountRole from,
+        AccountRole to,
+        AccountStatus status,
+        int activeSuperAdmins,
+        AccountRefusal? expected) =>
+        Assert.That(AccountRules.CheckRoleChange(Make(from, status), to, activeSuperAdmins), Is.EqualTo(expected));
+
     [Test]
     public void ATraineeWithAnotherAddressCannotBecomeAnAdmin() =>
         Assert.That(
