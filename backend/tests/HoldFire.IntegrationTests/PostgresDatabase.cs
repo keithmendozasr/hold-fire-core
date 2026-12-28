@@ -1,6 +1,8 @@
+using DotNet.Testcontainers.Containers;
 using HoldFire.Api.Data;
 using HoldFire.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace HoldFire.IntegrationTests;
@@ -37,6 +39,27 @@ public sealed class PostgresDatabase
         {
             await container.DisposeAsync();
         }
+    }
+
+    /// <summary>Runs a script with psql in the container, the way an operator would against the real database.</summary>
+    public static async Task<ExecResult> RunScriptAsync(
+        string path,
+        IReadOnlyDictionary<string, string> variables)
+    {
+        var running = container ?? throw new InvalidOperationException("The PostgreSQL container has not started.");
+        var connection = new NpgsqlConnectionStringBuilder(ConnectionString);
+        var target = $"/tmp/{Guid.NewGuid():N}.sql";
+
+        await running.CopyAsync(await File.ReadAllBytesAsync(path), target);
+
+        return await running.ExecAsync(
+        [
+            "psql",
+            "--username", connection.Username!,
+            "--dbname", connection.Database!,
+            .. variables.SelectMany(variable => new[] { "--set", $"{variable.Key}={variable.Value}" }),
+            "--file", target,
+        ]);
     }
 
     public static HoldFireDbContext CreateContext()
