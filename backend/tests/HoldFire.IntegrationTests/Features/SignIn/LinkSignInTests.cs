@@ -49,4 +49,42 @@ public class LinkSignInTests
 
         return response.StatusCode;
     }
+
+    [Test]
+    public async Task AnInvitationSetsUpTheAccountAndSignsTheTraineeIn()
+    {
+        var account = await accounts.CreateAsync(setUp: false);
+        var token = await accounts.IssueLinkAsync(account, LinkPurpose.Invitation);
+
+        using var response = await anyone.PostAsJsonAsync("/invitations/accept", new AcceptInvitationRequest(token, "  Jo Trainee "));
+        using var trainee = SessionClient.FromSignIn(factory, response, account.Id);
+        using var library = await trainee.GetAsync("/library");
+
+        var session = (await response.Content.ReadFromJsonAsync<SessionView>(SessionClient.Json))!;
+        var stored = await TestAccounts.StoredAsync(account.Id);
+
+        Assert.That(session, Is.EqualTo(new SessionView(
+            account.Id,
+            "Jo Trainee",
+            account.Email,
+            AccountRole.Trainee,
+            SessionMode.Trainee,
+            CanReadReasoning: false)));
+        Assert.That(stored.SetUpAt, Is.EqualTo(factory.Clock.GetUtcNow()));
+        Assert.That(library.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("Two\nlines")]
+    public async Task ARefusedNameDoesNotUseUpTheInvitation(string name)
+    {
+        var account = await accounts.CreateAsync(setUp: false);
+        var token = await accounts.IssueLinkAsync(account, LinkPurpose.Invitation);
+
+        using var refused = await anyone.PostAsJsonAsync("/invitations/accept", new AcceptInvitationRequest(token, name));
+
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await StatusOfUseAsync(LinkPurpose.Invitation, token), Is.EqualTo(HttpStatusCode.OK));
+    }
 }
