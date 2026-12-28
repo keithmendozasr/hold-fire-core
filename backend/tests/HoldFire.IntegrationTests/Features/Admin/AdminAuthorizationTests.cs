@@ -120,4 +120,20 @@ public class AdminAuthorizationTests
             _ => "allowed",
         };
     }
+
+    [Test]
+    public void TheTableHasEveryAdminApi()
+    {
+        var mapped = factory.Services
+            .GetRequiredService<EndpointDataSource>()
+            .Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith(AdminEndpoints.Prefix, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(endpoint => endpoint.Metadata
+                .GetRequiredMetadata<HttpMethodMetadata>()
+                .HttpMethods
+                .Select(method => (method, endpoint.RoutePattern.RawText!.TrimEnd('/'))));
+
+        Assert.That(mapped, Is.EquivalentTo(Endpoints.Select(endpoint => (endpoint.Method, endpoint.Path))));
+    }
 }
