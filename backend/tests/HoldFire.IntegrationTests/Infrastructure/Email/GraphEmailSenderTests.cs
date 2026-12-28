@@ -93,4 +93,25 @@ public class GraphEmailSenderTests
         Assert.That(tokenRequests, Has.Count.EqualTo(2));
         Assert.That(tokenRequests[0].Body, Does.Contain("grant_type=client_credentials").And.Contain("client_secret=secret-1"));
     }
+
+    [Test]
+    public void ARefusalGivesTheErrorCodeAndNothingElse()
+    {
+        server.Enqueue(HttpStatusCode.OK, TokenReply);
+        server.Enqueue(HttpStatusCode.Forbidden, """{"error":{"code":"ErrorAccessDenied","message":"trainee@example.com was refused"}}""");
+
+        var failure = Assert.ThrowsAsync<EmailFailedException>(SendAsync);
+
+        Assert.That(failure!.Code, Is.EqualTo("sendMail 403 ErrorAccessDenied"));
+    }
+
+    [Test]
+    public void AnExpiredClientSecretIsReportedByItsCode()
+    {
+        server.Enqueue(HttpStatusCode.Unauthorized, """{"error":"invalid_client","error_description":"AADSTS7000222: The secret is expired."}""");
+
+        var failure = Assert.ThrowsAsync<EmailFailedException>(SendAsync);
+
+        Assert.That(failure!.Code, Is.EqualTo("token 401 invalid_client"));
+    }
 }
