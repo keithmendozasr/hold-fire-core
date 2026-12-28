@@ -1,0 +1,54 @@
+using System.Net;
+using System.Net.Http.Json;
+using HoldFire.Api.Data;
+using HoldFire.Api.Features.Attempts;
+using HoldFire.Api.Features.Health;
+using HoldFire.Api.Features.Sessions;
+using HoldFire.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HoldFire.IntegrationTests.Features.Sessions;
+
+/// <summary>PRD 0002 T3 and T6: which requests need a session, and when a trainee's ends. This fixture's dates are in 2034.</summary>
+[TestFixture]
+public class SessionEndpointsTests
+{
+    private HoldFireApiFactory factory = null!;
+
+    private Scheduling scheduling = null!;
+
+    [OneTimeSetUp]
+    public async Task StartApi()
+    {
+        factory = new HoldFireApiFactory();
+        factory.Clock.SetUtcNow(new DateTimeOffset(2034, 3, 1, 15, 0, 0, TimeSpan.Zero));
+        scheduling = await TestScenarios.CreateAsync(new DateOnly(2034, 2, 1));
+    }
+
+    [OneTimeTearDown]
+    public void StopApi() => factory.Dispose();
+
+    private static async Task<HttpStatusCode> UseAsync(TraineeClient client)
+    {
+        using var response = await client.GetAsync("/session");
+
+        return response.StatusCode;
+    }
+
+    /// <summary>Uses the session often enough that only its maximum length can end it.</summary>
+    private async Task KeepUsingAsync(
+        TraineeClient client,
+        TimeSpan duration)
+    {
+        var step = TimeSpan.FromMinutes(30);
+
+        for (var used = TimeSpan.Zero; used < duration; used += step)
+        {
+            factory.Clock.Advance(step);
+
+            Assert.That(await UseAsync(client), Is.EqualTo(HttpStatusCode.OK));
+        }
+    }
+}
