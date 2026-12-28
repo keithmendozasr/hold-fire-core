@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Accounts;
 using HoldFire.Api.Features.Attempts;
 using HoldFire.Api.Features.DevSignIn;
 using HoldFire.Api.Features.Disclaimer;
@@ -8,6 +9,7 @@ using HoldFire.Api.Features.Health;
 using HoldFire.Api.Features.Library;
 using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.DataProtection;
+using HoldFire.Api.Infrastructure.Email;
 using HoldFire.Api.Infrastructure.Media;
 using HoldFire.Api.Infrastructure.Observability;
 
@@ -19,6 +21,8 @@ builder.AddHoldFireData();
 builder.AddHoldFireSessionAuthentication();
 builder.AddHoldFireMedia();
 builder.AddHoldFireGrading();
+builder.AddHoldFireEmail();
+builder.Services.AddSingleton<AccountEmails>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();

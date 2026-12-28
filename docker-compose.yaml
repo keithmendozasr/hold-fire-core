@@ -47,6 +47,12 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Catches every email and delivers none (ADR 0006). Read them at http://localhost:8025.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "8025:8025"
+
   api:
     build:
       context: ./backend
@@ -54,6 +60,13 @@ services:
     environment:
       <<: *grader
       ASPNETCORE_ENVIRONMENT: Development
+      Email__Provider: Smtp
+      Email__FromAddress: no-reply@holdfire.app
+      Email__SupportAddress: support@holdfire.app
+      Email__TimeLimit: "00:00:01"
+      Email__Smtp__Host: mail
+      Email__Smtp__Port: "1025"
+      Email__Smtp__Security: None
       ConnectionStrings__HoldFire: "Host=postgres;Database=holdfire;Username=holdfire;Password=holdfire-dev"
       # Development-only Data Protection key ring (expires 2036). Never use it anywhere else; real hosts inject their own ring from the secret store.
       DataProtection__KeyRing: '<repository><key id="cfa600da-674f-469d-860a-60aa32adf1d9" version="1"><creationDate>2026-12-06T00:23:59.5709699Z</creationDate><activationDate>2026-12-06T00:23:59.5709699Z</activationDate><expirationDate>2036-12-06T00:23:59.5709699Z</expirationDate><descriptor deserializerType="Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption.ConfigurationModel.AuthenticatedEncryptorDescriptorDeserializer, Microsoft.AspNetCore.DataProtection, Version=10.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60"><descriptor><encryption algorithm="AES_256_CBC" /><validation algorithm="HMACSHA256" /><masterKey p5:requiresEncryption="true" xmlns:p5="http://schemas.asp.net/2015/03/dataProtection"><!-- Warning: the key below is in an unencrypted form. --><value>dMCWuVKEpPKOm/uwBI4Mr0Sbc8JOmA3S77zF8UPp/xV1zrgBvapOMimSBcGMWo9pvMAXHPw4sSssDUPnINrDag==</value></masterKey></descriptor></descriptor></key></repository>'
@@ -65,6 +78,8 @@ services:
     depends_on:
       seed:
         condition: service_completed_successfully
+      mail:
+        condition: service_healthy
 
   # The browser's entry point: the app, with the API proxied under /api/ (ADR 0003).
   web:
