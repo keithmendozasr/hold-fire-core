@@ -111,4 +111,33 @@ public class MyPasskeyTests
         Assert.That(await AddAsync(admin, new SoftwarePasskey()), Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(await RemoveAsync(admin, first.Id), Is.EqualTo(HttpStatusCode.NoContent));
     }
+
+    [Test]
+    public async Task NobodyRemovesAnotherUsersPasskey()
+    {
+        using var owner = await accounts.SignInNewAdminAsync();
+        using var other = await accounts.SignInWithLinkAsync(await accounts.CreateAsync());
+
+        var passkey = (await ListAsync(owner)).Single();
+
+        Assert.That(await RemoveAsync(other, passkey.Id), Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await ListAsync(owner), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task AnAdminSignedInAsATraineeCannotChangeTheAccountsPasskeys()
+    {
+        var account = await accounts.CreateAsync(AccountRole.Admin);
+        var passkey = await accounts.SetUpPasskeyAsync(account);
+
+        using var asAdmin = await accounts.SignInWithPasskeyAsync(account, passkey, SessionMode.Admin);
+        using var asTrainee = await accounts.SignInWithPasskeyAsync(account, passkey, SessionMode.Trainee);
+
+        Assert.That(await AddAsync(asAdmin, new SoftwarePasskey()), Is.EqualTo(HttpStatusCode.NoContent));
+
+        var registered = await ListAsync(asAdmin);
+
+        Assert.That(await AddAsync(asTrainee, new SoftwarePasskey()), Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await RemoveAsync(asTrainee, registered[0].Id), Is.EqualTo(HttpStatusCode.Forbidden));
+    }
 }
