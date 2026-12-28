@@ -164,4 +164,46 @@ public class AuditLogTests
                 (AuditAction.PasskeyRemoved, admin.AccountId),
             }));
     }
+
+    [Test]
+    public async Task ReadingReasoningNeedsAReasonAndIsRecordedWithoutTheText()
+    {
+        using var trainee = await run.SignInAsync();
+
+        var attemptId = await run.SubmitAsync(trainee);
+
+        using var refused = await superAdmin.PostAsync($"/admin/attempts/{attemptId}/reasoning", new ReadReasoningRequest(" "));
+
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await refused.Content.ReadAsStringAsync(), Does.Not.Contain(ScenarioRun.Reasoning));
+        Assert.That(await EntriesAboutAsync(attemptId), Is.Empty);
+
+        using var read = await superAdmin.PostAsync($"/admin/attempts/{attemptId}/reasoning", new ReadReasoningRequest($" {Reason} "));
+
+        var text = (await read.Content.ReadFromJsonAsync<AttemptTextView>(SessionClient.Json))!;
+        var entry = (await EntriesAboutAsync(attemptId)).Single();
+
+        Assert.That(text.Reasoning, Is.EqualTo(ScenarioRun.Reasoning));
+        Assert.That(
+            (entry.ActorAccountId, entry.Action, entry.TargetKind, entry.At, entry.Reason),
+            Is.EqualTo((superAdmin.AccountId, AuditAction.ReasoningRead, AuditTargetKind.Attempt, factory.Clock.GetUtcNow(), Reason)));
+    }
+
+    [Test]
+    public async Task TheAttemptListShowsNoTextFromOrAboutTheTrainee()
+    {
+        using var trainee = await run.SignInAsync();
+
+        var attemptId = await run.SubmitNoDecisionAsync(trainee, NoDecisionReason.Other, "The sun was in my eyes.");
+
+        using var listed = await superAdmin.GetAsync($"/admin/accounts/{trainee.AccountId}/attempts");
+        using var read = await superAdmin.PostAsync($"/admin/attempts/{attemptId}/reasoning", new ReadReasoningRequest(Reason));
+
+        var attempt = (await listed.Content.ReadFromJsonAsync<Page<AdminAttemptView>>(SessionClient.Json))!.Items.Single();
+        var text = (await read.Content.ReadFromJsonAsync<AttemptTextView>(SessionClient.Json))!;
+
+        Assert.That((attempt.Id, attempt.NoDecisionReason), Is.EqualTo((attemptId, NoDecisionReason.Other)));
+        Assert.That(await listed.Content.ReadAsStringAsync(), Does.Not.Contain("sun"));
+        Assert.That(text.NoDecisionOtherText, Is.EqualTo("The sun was in my eyes."));
+    }
 }
