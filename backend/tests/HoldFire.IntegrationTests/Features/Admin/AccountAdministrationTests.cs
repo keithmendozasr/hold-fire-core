@@ -97,6 +97,20 @@ public class AccountAdministrationTests
     }
 
     [Test]
+    public async Task AnAdminCannotCreateAnAdminOrTouchOne()
+    {
+        var target = await accounts.CreateAsync(AccountRole.Admin);
+
+        using var admin = await accounts.SignInNewAdminAsync();
+
+        var create = new CreateAccountRequest($"new-{Guid.NewGuid():N}@holdfire.app", AccountRole.Admin);
+
+        Assert.That(await StatusOfAsync(admin.PostAsync("/admin/accounts", create)), Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await StatusOfAsync(admin.PostAsync($"/admin/accounts/{target.Id}/disable")), Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await TestAccounts.StoredAsync(target.Id)).Status, Is.EqualTo(AccountStatus.Active));
+    }
+
+    [Test]
     public async Task AnUnsentInvitationIsReportedAndCanBeSentAgain()
     {
         using var failing = new HoldFireApiFactory();
@@ -114,5 +128,18 @@ public class AccountAdministrationTests
 
         Assert.That((created.EmailSent, resent.EmailSent), Is.EqualTo((false, true)));
         Assert.That(failing.Email.To(email).Last().Kind, Is.EqualTo(EmailKind.Invitation));
+    }
+
+    [Test]
+    public async Task TwoSuperAdminsWhoDisableEachOtherAtOnceLeaveOneActive()
+    {
+        using var one = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+        using var other = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+
+        var statuses = await Task.WhenAll(
+            StatusOfAsync(one.PostAsync($"/admin/accounts/{other.AccountId}/disable")),
+            StatusOfAsync(other.PostAsync($"/admin/accounts/{one.AccountId}/disable")));
+
+        Assert.That(statuses.Count(status => status == HttpStatusCode.OK), Is.EqualTo(1));
     }
 }
