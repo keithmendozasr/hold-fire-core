@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { accountCalls } from './accounts.ts';
+import { adminCalls } from './admin.ts';
 import { apiBase, request, requestParsed } from './http.ts';
 
 // Past the proxy's own limit (web/nginx.conf), so this fires only when the connection died without an error, as on a suspended phone.
@@ -76,6 +77,7 @@ export function createApiClient()
 {
   return {
     ...accountCalls,
+    ...adminCalls,
     getLibrary: () => requestParsed(librarySchema, 'GET', '/library'),
     acknowledgeDisclaimer: () => request('POST', '/me/disclaimer'),
     startAttempt: (schedulingId: string) =>

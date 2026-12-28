@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import ChooseMode from './account/ChooseMode.tsx';
-import MyPasskeys from './account/MyPasskeys.tsx';
 import OpenLink from './account/OpenLink.tsx';
 import PasskeyOffer from './account/PasskeyOffer.tsx';
 import SignIn from './account/SignIn.tsx';
 import SignOutButton from './account/SignOutButton.tsx';
+import AdminConsole from './admin/AdminConsole.tsx';
 import type { Session } from './api/accounts.ts';
 import { useApi } from './api/ApiContext.ts';
 import { ApiError } from './api/http.ts';
@@ -102,11 +102,6 @@ export default function App({ link }: AppProps)
     case 'Trainee':
       return <Training session={stage.session} onSignedOut={showSignIn} />;
     case 'Admin':
-      return (
-        <Page nav={<nav aria-label="Account"><SignOutButton onSignedOut={showSignIn} /></nav>}>
-          <ScreenHeading>Admin console</ScreenHeading>
-          <MyPasskeys onSignedOut={showSignIn} />
-        </Page>
-      );
+      return <AdminConsole session={stage.session} onSignedOut={showSignIn} />;
   }
 }
