@@ -1,6 +1,6 @@
 import { adminAccount, fakeApi, pageOf, traineeSession } from '../../cypress/support/fakeApi.ts';
 import type { Session } from '../api/accounts.ts';
-import type { AdminAttempt } from '../api/admin.ts';
+import type { AdminAttempt, AuditEntry } from '../api/admin.ts';
 import { ApiError } from '../api/http.ts';
 import AdminConsole from './AdminConsole.tsx';
 
@@ -139,5 +139,29 @@ describe('AdminConsole', () =>
 
     cy.contains('li', 'Parking lot').should('be.visible');
     cy.contains('button', 'Read the answer').should('not.exist');
+  });
+
+  it('lists what admins did, and pages through it', () =>
+  {
+    const entry: AuditEntry = {
+      id: 'entry-1',
+      at: '2026-12-20T15:00:00Z',
+      actorAccountId: 'account-1',
+      actorEmail: 'sam@holdfire.app',
+      action: 'ReasoningRead',
+      targetKind: 'Attempt',
+      targetId: 'attempt-1',
+      role: null,
+      reason: 'Checking a grade',
+    };
+
+    mount({ getAuditLog: cy.stub().as('loadLog').resolves({ ...pageOf(entry), total: 60 }) });
+
+    cy.contains('button', 'Audit log').click();
+    cy.contains('li', 'Read a trainee\'s text').should('contain.text', 'sam@holdfire.app').and('contain.text', 'Checking a grade');
+    cy.contains('button', 'Previous').should('be.disabled');
+    cy.contains('button', 'Next').click();
+
+    cy.get('@loadLog').should('have.been.calledWith', 2);
   });
 });
