@@ -136,4 +136,37 @@ public class AdminAuthorizationTests
 
         Assert.That(mapped, Is.EquivalentTo(Endpoints.Select(endpoint => (endpoint.Method, endpoint.Path))));
     }
+
+    [TestCaseSource(nameof(EachEndpoint))]
+    public async Task OnlyTheRightAccountsMayCall(
+        string method,
+        string path,
+        Group allowed)
+    {
+        string AllowedIf(bool condition) => condition ? "allowed" : "refused";
+
+        var answers = new Dictionary<string, string>
+        {
+            ["anonymous"] = await AnswerAsync((verb, url) => anyone.SendAsync(new HttpRequestMessage(verb, url)), method, path),
+            ["disabled super-admin"] = await AnswerAsync(disabled.SendAsync, method, path),
+            ["trainee"] = await AnswerAsync(trainee.SendAsync, method, path),
+            ["super-admin signed in as a trainee"] = await AnswerAsync(adminAsTrainee.SendAsync, method, path),
+            ["super-admin who has not chosen"] = await AnswerAsync(undecidedAdmin.SendAsync, method, path),
+            ["admin"] = await AnswerAsync(admin.SendAsync, method, path),
+            ["admin with the reasoning permission"] = await AnswerAsync(reader.SendAsync, method, path),
+            ["super-admin"] = await AnswerAsync(superAdmin.SendAsync, method, path),
+        };
+
+        Assert.That(answers, Is.EquivalentTo(new Dictionary<string, string>
+        {
+            ["anonymous"] = "signed out",
+            ["disabled super-admin"] = "signed out",
+            ["trainee"] = "refused",
+            ["super-admin signed in as a trainee"] = "refused",
+            ["super-admin who has not chosen"] = "refused",
+            ["admin"] = AllowedIf(allowed == Group.Admins),
+            ["admin with the reasoning permission"] = AllowedIf(allowed is Group.Admins or Group.ReasoningReaders),
+            ["super-admin"] = "allowed",
+        }));
+    }
 }
