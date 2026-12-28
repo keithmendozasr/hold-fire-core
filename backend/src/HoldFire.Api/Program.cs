@@ -7,6 +7,7 @@ using HoldFire.Api.Features.Disclaimer;
 using HoldFire.Api.Features.Grading;
 using HoldFire.Api.Features.Health;
 using HoldFire.Api.Features.Library;
+using HoldFire.Api.Features.Sessions;
 using HoldFire.Api.Infrastructure.Authentication;
 using HoldFire.Api.Infrastructure.DataProtection;
 using HoldFire.Api.Infrastructure.Email;
@@ -35,6 +36,7 @@ app.UseAuthorization();
 
 app.MapHealthEndpoints();
 app.MapDevSignInEndpoints(app.Environment);
+app.MapSessionEndpoints();
 app.MapDisclaimerEndpoints();
 app.MapAttemptEndpoints();
 app.MapAttemptImageEndpoints();

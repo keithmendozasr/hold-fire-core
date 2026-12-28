@@ -57,11 +57,11 @@ public static class AttemptEndpoints
     {
         endpoints
             .MapPost("/schedulings/{schedulingId:guid}/attempts", StartAsync)
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         var attempts = endpoints
             .MapGroup("/attempts/{id:guid}")
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         attempts.MapGet("", GetAsync);
         attempts.MapPost("/ready", ReadyAsync);

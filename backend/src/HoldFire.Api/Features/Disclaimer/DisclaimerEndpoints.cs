@@ -11,7 +11,7 @@ public static class DisclaimerEndpoints
     {
         endpoints
             .MapPost("/me/disclaimer", AcknowledgeAsync)
-            .RequireAuthorization();
+            .RequireAuthorization(AccessPolicies.Trainee);
 
         return endpoints;
     }

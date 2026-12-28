@@ -1,36 +1,23 @@
-using System.Net;
-using System.Net.Http.Json;
 using HoldFire.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HoldFire.IntegrationTests.Features.DevSignIn;
 
 [TestFixture]
 public class DevSignInEndpointsTests
 {
-    private HoldFireApiFactory factory = null!;
-
-    private HttpClient client = null!;
-
-    [OneTimeSetUp]
-    public void StartApiOutsideDevelopment()
+    [Test]
+    public void TheDevSignInIsNotMappedOutsideDevelopment()
     {
-        factory = new HoldFireApiFactory("Production");
-        client = factory.CreateClient();
-    }
+        using var factory = new HoldFireApiFactory("Production");
 
-    [OneTimeTearDown]
-    public void StopApi()
-    {
-        client.Dispose();
-        factory.Dispose();
-    }
+        var routes = factory.Services
+            .GetRequiredService<EndpointDataSource>()
+            .Endpoints
+            .OfType<RouteEndpoint>()
+            .Select(endpoint => endpoint.RoutePattern.RawText);
 
-    [TestCase("/dev/sign-in")]
-    [TestCase("/dev/sign-out")]
-    public async Task DevRoutesAreNotMappedOutsideDevelopment(string path)
-    {
-        using var response = await client.PostAsync(path, JsonContent.Create(new { }));
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(routes, Has.None.StartsWith("/dev"));
     }
 }
