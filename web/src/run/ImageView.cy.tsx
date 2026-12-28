@@ -1,5 +1,6 @@
 import { fakeApi } from '../../cypress/support/fakeApi.ts';
-import { ApiError, type ApiClient } from '../api/client.ts';
+import type { ApiClient } from '../api/client.ts';
+import { ApiError } from '../api/http.ts';
 import ImageView from './ImageView.tsx';
 
 describe('ImageView', () =>

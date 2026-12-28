@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, type Decision, type NoDecisionReason } from '../api/client.ts';
+import type { Decision, NoDecisionReason } from '../api/client.ts';
+import { ApiError } from '../api/http.ts';
 import { useApi } from '../api/ApiContext.ts';
 import ReasonPicker from './ReasonPicker.tsx';
 

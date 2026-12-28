@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { ApiError, gradingTimeoutMs, type StartedAttempt } from './api/client.ts';
+import { gradingTimeoutMs, type StartedAttempt } from './api/client.ts';
+import { ApiError } from './api/http.ts';
 import { useApi } from './api/ApiContext.ts';
 import { disclaimerText } from './disclaimer.ts';
 import Result from './result/Result.tsx';

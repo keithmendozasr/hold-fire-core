@@ -1,5 +1,5 @@
 import { fakeApi } from '../../cypress/support/fakeApi.ts';
-import { ApiError } from '../api/client.ts';
+import { ApiError } from '../api/http.ts';
 import Run from './Run.tsx';
 
 describe('Run', () =>

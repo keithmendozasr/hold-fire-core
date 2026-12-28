@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ApiError } from '../api/client.ts';
+import { ApiError } from '../api/http.ts';
 import { useApi } from '../api/ApiContext.ts';
 
 const pingIntervalMs = 30_000;

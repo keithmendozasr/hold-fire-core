@@ -1,5 +1,5 @@
 import { attemptResult, fakeApi } from '../cypress/support/fakeApi.ts';
-import { ApiError } from './api/client.ts';
+import { ApiError } from './api/http.ts';
 import App from './App.tsx';
 import { readSubmittedAttempt, rememberSubmittedAttempt } from './result/submittedAttempt.ts';
 

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { ApiError, outcomeUnknown, type Decision, type StartedAttempt } from '../api/client.ts';
+import type { Decision, StartedAttempt } from '../api/client.ts';
+import { ApiError, outcomeUnknown } from '../api/http.ts';
 import { useApi } from '../api/ApiContext.ts';
 import GradingWait from '../result/GradingWait.tsx';
 import { forgetSubmittedAttempt, rememberSubmittedAttempt } from '../result/submittedAttempt.ts';
