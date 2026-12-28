@@ -147,4 +147,31 @@ public partial class SuperAdminScriptTests
 
         Assert.That(link.ExpiresAt - link.CreatedAt, Is.EqualTo(TimeSpan.FromMinutes(10)));
     }
+
+    [TestCase(AccountRole.Admin, AccountStatus.Active)]
+    [TestCase(AccountRole.SuperAdmin, AccountStatus.Disabled)]
+    public async Task ItLeavesEveryOtherAccountAlone(
+        AccountRole role,
+        AccountStatus status)
+    {
+        var account = await accounts.CreateAsync(role, status: status);
+        var result = await RunAsync(account.Email!);
+        var stored = await TestAccounts.StoredAsync(account.Id);
+
+        Assert.That(result.ExitCode, Is.Not.Zero);
+        Assert.That(result.Stdout, Does.Not.Contain("passkey-setup#"));
+        Assert.That((stored.Role, stored.Status), Is.EqualTo((role, status)));
+        Assert.That(await AuditOfAsync(account.Id), Is.Empty);
+    }
+
+    [TestCase("someone@example.com")]
+    [TestCase("someone@holdfire.app.example.com")]
+    [TestCase("'; DELETE FROM accounts; --@holdfire.app")]
+    public async Task ItRefusesAnAddressOutsideHoldFire(string email)
+    {
+        var result = await RunAsync(email);
+
+        Assert.That(result.ExitCode, Is.Not.Zero);
+        Assert.That(result.Stderr, Does.Contain("must have an @holdfire.app email address"));
+    }
 }
