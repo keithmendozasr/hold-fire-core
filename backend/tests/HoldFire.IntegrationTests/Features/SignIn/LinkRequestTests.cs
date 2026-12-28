@@ -95,4 +95,22 @@ public class LinkRequestTests
         Assert.That(message.Text, Does.Not.Contain("http"));
         Assert.That(database.AccountLinks.Any(link => link.AccountId == admin.Id), Is.False);
     }
+
+    [Test]
+    public async Task TheAnswerDoesNotSayWhetherTheAddressHasAnAccount()
+    {
+        var known = await accounts.CreateAsync();
+        var disabled = await accounts.CreateAsync(status: AccountStatus.Disabled);
+        var admin = await accounts.CreateAsync(AccountRole.Admin);
+        var answers = await Task.WhenAll(
+            ObserveAsync(known.Email!),
+            ObserveAsync(disabled.Email!),
+            ObserveAsync(admin.Email!),
+            ObserveAsync($"nobody-{Guid.NewGuid():N}@example.com"),
+            ObserveAsync("not an address"));
+
+        Assert.That(answers.Select(answer => (answer.Status, answer.Body, answer.Headers)).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(answers.Select(answer => answer.Time), Is.All.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(990)));
+        Assert.That(factory.Email.To(disabled.Email!), Is.Empty);
+    }
 }
