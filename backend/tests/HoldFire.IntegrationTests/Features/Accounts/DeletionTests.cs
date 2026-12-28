@@ -196,6 +196,41 @@ public class DeletionTests
     }
 
     [Test]
+    public async Task ADeletionIsEmailedToTheUserAndLoggedForRestores()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var trainee = await SignInAsync(account);
+
+        await StatusOfAsync(trainee.PostAsync("/me/deletion-request"));
+        await DeleteAsync(account);
+
+        var logged = factory.Logs.Lines.Single(line => line.Event.Id == 2001);
+
+        Assert.That(factory.Email.To(account.Email!).Last().Kind, Is.EqualTo(EmailKind.AccountDeleted));
+        Assert.That(logged.Text, Does.Contain($"{account.Id}"));
+        Assert.That(factory.Logs.Lines.Where(line => line.Text.Contains(account.Email!)), Is.Empty);
+    }
+
+    [Test]
+    public async Task AFailedEmailUndoesNeitherTheRequestNorTheDeletion()
+    {
+        var account = await accounts.CreateAsync();
+
+        using var trainee = await SignInAsync(account);
+
+        factory.Email.Failing = true;
+
+        Assert.That(await StatusOfAsync(trainee.PostAsync("/me/deletion-request")), Is.EqualTo(HttpStatusCode.OK));
+
+        using var response = await admin.DeleteAsync($"/admin/accounts/{account.Id}");
+        await using var database = PostgresDatabase.CreateContext();
+
+        Assert.That((await response.Content.ReadFromJsonAsync<AccountDeletedView>())!.EmailSent, Is.False);
+        Assert.That(await database.Accounts.AnyAsync(a => a.Id == account.Id), Is.False);
+    }
+
+    [Test]
     public async Task ADeletionDuringGradingLeavesNoGrade()
     {
         var account = await accounts.CreateAsync();
