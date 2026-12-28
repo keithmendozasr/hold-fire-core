@@ -54,4 +54,22 @@ public class PasskeySetupTests
 
         return await database.Passkeys.CountAsync(passkey => passkey.AccountId == account.Id);
     }
+
+    [Test]
+    public async Task AnInvitationNamesTheAdminAndAddsTheirPasskeyButStartsNoSession()
+    {
+        var admin = await accounts.CreateAsync(AccountRole.Admin, setUp: false);
+        var token = await accounts.IssueLinkAsync(admin, LinkPurpose.Invitation);
+        var passkey = new SoftwarePasskey();
+
+        using var response = await RegisterAsync(token, passkey.Register(await BeginAsync(token)), " Sam Admin ");
+        using var session = await accounts.SignInWithPasskeyAsync(admin, passkey);
+
+        var stored = await TestAccounts.StoredAsync(admin.Id);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(response.Headers.Contains("Set-Cookie"), Is.False);
+        Assert.That(stored.Name, Is.EqualTo("Sam Admin"));
+        Assert.That(stored.SetUpAt, Is.EqualTo(factory.Clock.GetUtcNow()));
+    }
 }
