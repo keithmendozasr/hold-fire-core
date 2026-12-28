@@ -1,0 +1,84 @@
+using System.Net;
+using System.Net.Http.Json;
+using HoldFire.Api.Data;
+using HoldFire.Api.Features.Accounts;
+using HoldFire.Api.Features.Admin;
+using HoldFire.Api.Features.Attempts;
+using HoldFire.Api.Features.Audit;
+using HoldFire.Api.Features.Passkeys;
+using HoldFire.Api.Features.Sessions;
+using HoldFire.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace HoldFire.IntegrationTests.Features.Admin;
+
+/// <summary>PRD 0002 T5: every admin write and every read of a trainee's text leaves one entry. This fixture's dates are in 2036.</summary>
+[TestFixture]
+public class AuditLogTests
+{
+    private const string Reason = "Checking a grade that looks wrong";
+
+    private HoldFireApiFactory factory = null!;
+
+    private TestAccounts accounts = null!;
+
+    private SessionClient superAdmin = null!;
+
+    private ScenarioRun run = null!;
+
+    [OneTimeSetUp]
+    public async Task StartApi()
+    {
+        factory = new HoldFireApiFactory();
+        factory.Clock.SetUtcNow(new DateTimeOffset(2036, 3, 1, 15, 0, 0, TimeSpan.Zero));
+        accounts = new TestAccounts(factory);
+        superAdmin = await accounts.SignInNewAdminAsync(AccountRole.SuperAdmin);
+        run = new ScenarioRun(factory, await TestScenarios.CreateAsync(new DateOnly(2036, 2, 1)));
+    }
+
+    [OneTimeTearDown]
+    public void StopApi()
+    {
+        superAdmin.Dispose();
+        factory.Dispose();
+    }
+
+    private static async Task<List<AuditEntry>> EntriesAboutAsync(Guid targetId)
+    {
+        await using var database = PostgresDatabase.CreateContext();
+
+        return await database.AuditEntries
+            .Where(entry => entry.TargetId == targetId)
+            .OrderBy(entry => entry.Id)
+            .ToListAsync();
+    }
+
+    private static IEnumerable<TestCaseData> EachAccountAction()
+    {
+        TestCaseData Action(
+            string path,
+            object? body,
+            AuditAction expected,
+            AccountRole role = AccountRole.Trainee,
+            AccountStatus status = AccountStatus.Active,
+            bool setUp = true,
+            AccountRole? recorded = null) =>
+            new TestCaseData(path, body, role, status, setUp, expected, recorded).SetName($"AnAccountActionLeavesOneEntry({expected})");
+
+        yield return Action("invitation", null, AuditAction.InvitationSent, setUp: false);
+        yield return Action("disable", null, AuditAction.AccountDisabled);
+        yield return Action("enable", null, AuditAction.AccountEnabled, status: AccountStatus.Disabled);
+        yield return Action("passkey-setup", null, AuditAction.PasskeySetupLinkIssued, AccountRole.Admin);
+        yield return Action(
+            "role",
+            new ChangeRoleRequest(AccountRole.SuperAdmin),
+            AuditAction.RoleChanged,
+            AccountRole.Admin,
+            recorded: AccountRole.SuperAdmin);
+        yield return Action(
+            "reasoning-permission",
+            new ReasoningPermissionRequest(true),
+            AuditAction.ReasoningPermissionGranted,
+            AccountRole.Admin);
+    }
+}
