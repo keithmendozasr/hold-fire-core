@@ -1,4 +1,5 @@
 using HoldFire.Api.Data;
+using HoldFire.Api.Features.Attempts;
 using HoldFire.Api.Features.Sessions;
 using HoldFire.Api.Features.SignIn;
 using HoldFire.IntegrationTests.Infrastructure;
@@ -90,6 +91,34 @@ public class SignInSweepTests
             .ToListAsync();
 
         Assert.That(left, Is.EquivalentTo(kept.Select(session => session.Id)));
+    }
+
+    [Test]
+    public async Task ASessionThatExpiredUnnoticedAbandonsItsAttempt()
+    {
+        var session = NewSession(SessionMode.Trainee, SessionRules.TraineeMaxLength, TimeSpan.FromMinutes(1));
+        var scenario = new Scenario { Id = Guid.CreateVersion7(), Title = "[Test] Expired session" };
+        var attempt = new Attempt
+        {
+            Id = Guid.CreateVersion7(),
+            AccountId = account.Id,
+            SessionId = session.Id,
+            Scheduling = new Scheduling { Id = Guid.CreateVersion7(), Scenario = scenario },
+            ScenarioVersion = new ScenarioVersion { Id = Guid.CreateVersion7(), Scenario = scenario, DisplayTimeMs = 2500 },
+            State = AttemptState.Reading,
+            StartedAt = Now.AddMinutes(-1),
+            LastActivityAt = Now.AddMinutes(-1),
+        };
+
+        database.AddRange(session, attempt);
+        await database.SaveChangesAsync();
+        database.ChangeTracker.Clear();
+
+        await SignInSweep.RunAsync(database, Now, CancellationToken.None);
+
+        var stored = await database.Attempts.SingleAsync(a => a.Id == attempt.Id);
+
+        Assert.That((stored.State, stored.EndedAt), Is.EqualTo((AttemptState.Abandoned, (DateTimeOffset?)Now)));
     }
 
     [Test]
