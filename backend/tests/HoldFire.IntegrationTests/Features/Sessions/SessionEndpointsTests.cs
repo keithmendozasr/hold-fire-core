@@ -94,4 +94,21 @@ public class SessionEndpointsTests
 
         Assert.That(await UseAsync(trainee), Is.EqualTo(HttpStatusCode.Unauthorized));
     }
+
+    [Test]
+    public async Task ATraineeSessionEndsAfterTwelveHoursInUseAndAbandonsItsAttempt()
+    {
+        using var trainee = await new ScenarioRun(factory, scheduling).SignInAsync();
+
+        await KeepUsingAsync(trainee, SessionRules.TraineeMaxLength - TimeSpan.FromMinutes(30));
+        factory.Clock.Advance(TimeSpan.FromMinutes(29));
+
+        using var start = await trainee.PostAsync($"/schedulings/{scheduling.Id}/attempts");
+        var attempt = (await start.Content.ReadFromJsonAsync<StartedAttempt>(TraineeClient.Json))!;
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.That(await UseAsync(trainee), Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await ScenarioRun.StoredAsync(attempt.Id)).State, Is.EqualTo(AttemptState.Abandoned));
+    }
 }
