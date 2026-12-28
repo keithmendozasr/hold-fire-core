@@ -1,148 +1,112 @@
-import { useCallback, useState } from 'react';
-import { gradingTimeoutMs, type StartedAttempt } from './api/client.ts';
-import { ApiError } from './api/http.ts';
+import { useCallback, useEffect, useState } from 'react';
+import ChooseMode from './account/ChooseMode.tsx';
+import MyPasskeys from './account/MyPasskeys.tsx';
+import OpenLink from './account/OpenLink.tsx';
+import PasskeyOffer from './account/PasskeyOffer.tsx';
+import SignIn from './account/SignIn.tsx';
+import SignOutButton from './account/SignOutButton.tsx';
+import type { Session } from './api/accounts.ts';
 import { useApi } from './api/ApiContext.ts';
-import { disclaimerText } from './disclaimer.ts';
-import Result from './result/Result.tsx';
+import { ApiError } from './api/http.ts';
+import type { AccountLink } from './links.ts';
+import Page from './Page.tsx';
 import ScreenHeading from './result/ScreenHeading.tsx';
-import { forgetSubmittedAttempt, postponeSubmittedAttempt, readSubmittedAttempt } from './result/submittedAttempt.ts';
-import Run from './run/Run.tsx';
-import DevSignIn from './screens/DevSignIn.tsx';
-import Disclaimer from './screens/Disclaimer.tsx';
-import Library from './screens/Library.tsx';
+import Training from './Training.tsx';
 
-const droppedSubmitGraceMs = 10_000;
-
-type Screen =
+type Stage =
+  | { name: 'loading' }
+  | { name: 'failed' }
+  | { name: 'link'; link: AccountLink }
   | { name: 'signIn' }
-  | { name: 'library' }
-  | { name: 'disclaimer'; schedulingId: string }
-  | { name: 'run'; attempt: StartedAttempt }
-  | { name: 'result'; attemptId: string; waitingSince: number; restored: boolean }
-  | { name: 'notReceived'; restored: boolean };
+  | { name: 'passkeyOffer'; session: Session }
+  | { name: 'signedIn'; session: Session };
 
-function homeScreen(): Screen
-{
-  const submitted = readSubmittedAttempt();
+type AppProps = {
+  /** The emailed link this page was opened from. It comes first, even when someone is already signed in. */
+  link: AccountLink | null;
+};
 
-  return submitted === null
-    ? { name: 'library' }
-    : { name: 'result', attemptId: submitted.attemptId, waitingSince: submitted.submittedAt, restored: true };
-}
-
-export default function App()
+export default function App({ link }: AppProps)
 {
   const api = useApi();
-  const [screen, setScreen] = useState<Screen>(homeScreen);
-  const showSignIn = useCallback(() => setScreen({ name: 'signIn' }), []);
-  const showLibrary = useCallback(() => setScreen({ name: 'library' }), []);
+  const [stage, setStage] = useState<Stage>(link === null ? { name: 'loading' } : { name: 'link', link });
+  const showSignIn = useCallback(() => setStage({ name: 'signIn' }), []);
+  const showSignedIn = useCallback((session: Session) => setStage({ name: 'signedIn', session }), []);
+  const loading = stage.name === 'loading';
 
-  function handleMissing(attemptId: string, restored: boolean)
+  useEffect(() =>
   {
-    forgetSubmittedAttempt(attemptId);
+    if (!loading)
+    {
+      return;
+    }
 
-    // The attempt may still be running on the server, which would refuse a new start until the inactivity limit.
-    api.left(attemptId);
-    setScreen({ name: 'notReceived', restored });
+    let ignore = false;
+
+    api.getSession()
+      .then((session): Stage => ({ name: 'signedIn', session }))
+      .catch((failure): Stage =>
+        failure instanceof ApiError && failure.status === 401 ? { name: 'signIn' } : { name: 'failed' })
+      .then((next) =>
+      {
+        if (!ignore)
+        {
+          setStage(next);
+        }
+      });
+
+    return () =>
+    {
+      ignore = true;
+    };
+  }, [api, loading]);
+
+  switch (stage.name)
+  {
+    case 'loading':
+      return <Page><p className="muted">Loading…</p></Page>;
+    case 'failed':
+      return (
+        <Page>
+          <ScreenHeading>Hold Fire could not be reached</ScreenHeading>
+          <p>Check your connection, then try again.</p>
+          <button type="button" className="button primary" onClick={() => setStage({ name: 'loading' })}>Try again</button>
+        </Page>
+      );
+    case 'link':
+      return (
+        <Page>
+          <OpenLink
+            link={stage.link}
+            onSignedIn={(session, invited) =>
+              setStage(invited ? { name: 'passkeyOffer', session } : { name: 'signedIn', session })}
+            onSignIn={showSignIn} />
+        </Page>
+      );
+    case 'signIn':
+      return <Page><SignIn onSignedIn={showSignedIn} /></Page>;
+    case 'passkeyOffer':
+      return <Page><PasskeyOffer onDone={() => showSignedIn(stage.session)} onSignedOut={showSignIn} /></Page>;
+    case 'signedIn':
+      break;
   }
 
-  function leaveResult(attemptId: string, settled: boolean)
+  switch (stage.session.mode)
   {
-    if (settled)
-    {
-      forgetSubmittedAttempt(attemptId);
-    }
-    else
-    {
-      postponeSubmittedAttempt(attemptId);
-    }
-
-    showLibrary();
+    case null:
+      return (
+        <Page nav={<nav aria-label="Account"><SignOutButton onSignedOut={showSignIn} /></nav>}>
+          <ChooseMode onChosen={showSignedIn} onSignedOut={showSignIn} />
+        </Page>
+      );
+    case 'Trainee':
+      return <Training session={stage.session} onSignedOut={showSignIn} />;
+    case 'Admin':
+      return (
+        <Page nav={<nav aria-label="Account"><SignOutButton onSignedOut={showSignIn} /></nav>}>
+          <ScreenHeading>Admin console</ScreenHeading>
+          <MyPasskeys onSignedOut={showSignIn} />
+        </Page>
+      );
   }
-
-  // Started from a click, never from an effect: StrictMode runs effects twice, and a second start is refused as AttemptAlreadyRunning.
-  const startRun = useCallback(async (schedulingId: string) =>
-  {
-    try
-    {
-      const attempt = await api.startAttempt(schedulingId);
-
-      setScreen({ name: 'run', attempt });
-    }
-    catch (failure)
-    {
-      if (failure instanceof ApiError && failure.code === 'DisclaimerNotAcknowledged')
-      {
-        setScreen({ name: 'disclaimer', schedulingId });
-      }
-      else if (failure instanceof ApiError && failure.status === 401)
-      {
-        showSignIn();
-      }
-      else
-      {
-        throw failure;
-      }
-    }
-  }, [api, showSignIn]);
-
-  async function acknowledgeAndStart(schedulingId: string)
-  {
-    await api.acknowledgeDisclaimer();
-    await startRun(schedulingId);
-  }
-
-  return (
-    <>
-      <header className="app">
-        <div className="wrap">
-          <span className="brand">
-            <img src="/favicon.svg" alt="" />
-            Hold Fire
-          </span>
-        </div>
-      </header>
-      <main className="wrap">
-        {screen.name === 'signIn' && <DevSignIn onSignedIn={() => setScreen(homeScreen())} />}
-        {screen.name === 'library' && <Library onSignedOut={showSignIn} onStart={startRun} />}
-        {screen.name === 'disclaimer' && (
-          <Disclaimer onAcknowledge={() => acknowledgeAndStart(screen.schedulingId)} onBack={showLibrary} />
-        )}
-        {screen.name === 'run' && (
-          <Run
-            key={screen.attempt.id}
-            attempt={screen.attempt}
-            onSubmitted={(attemptId, submittedAt) =>
-              setScreen({ name: 'result', attemptId, waitingSince: submittedAt, restored: false })}
-            onExit={showLibrary} />
-        )}
-        {screen.name === 'result' && (
-          <Result
-            key={screen.attemptId}
-            attemptId={screen.attemptId}
-            waitingSince={screen.waitingSince}
-            submitGraceMs={screen.restored ? gradingTimeoutMs : droppedSubmitGraceMs}
-            onMissing={() => handleMissing(screen.attemptId, screen.restored)}
-            onSignedOut={showSignIn}
-            onExit={(settled) => leaveResult(screen.attemptId, settled)} />
-        )}
-        {screen.name === 'notReceived' && (
-          <section>
-            <ScreenHeading>Your answer was not received</ScreenHeading>
-            <p role="alert">
-              {screen.restored
-                ? 'We could not find the last answer sent from this browser. It may not have reached us, or it may belong to another account.'
-                : 'The connection dropped before your answer reached us, so this attempt was not graded.'}
-            </p>
-            <button type="button" className="button" onClick={showLibrary}>Back to the library</button>
-          </section>
-        )}
-      </main>
-      {screen.name !== 'result' && (
-        <footer className="app">
-          <p className="wrap">{disclaimerText}</p>
-        </footer>
-      )}
-    </>
-  );
 }
